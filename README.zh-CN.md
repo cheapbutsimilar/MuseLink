@@ -1,0 +1,182 @@
+<p align="center">
+  <img src="assets/muselink-logo.png" alt="PickleLink 应用图标" width="128">
+</p>
+
+<h1 align="center">PickleLink · Pickle连接器</h1>
+
+<p align="center">
+  让 Pickle 在 Windows、Linux 与 macOS 上搜索、读取、写入你授权的本机文件，并可在 Windows 上按需于写受限沙箱与本机审批保护下执行项目命令。
+</p>
+
+<p align="center">
+  <a href="README.md">한국어</a> · <a href="README.en.md">English</a> · <a href="README.zh-CN.md">简体中文</a> · <a href="README.ja.md">日本語</a> ·
+  <a href="https://github.com/cheapbutsimilar/MuseLink/releases/latest">下载最新版</a> ·
+  <a href="#使用指南">使用指南</a> · <a href="#从源码构建">源码构建</a> ·
+  <a href="CHANGELOG.md">更新日志</a>
+</p>
+
+> **分支说明：** PickleLink 基于 [Aenvo/MuseLink](https://github.com/Aenvo/MuseLink)（MIT License，Copyright (c) 2026 Aenvo）分支而来，面向韩国 AI 助手应用 **Pickle** 做了品牌与接入说明调整，隧道、搜索、文件、沙箱与审批等核心能力来自上游 MuseLink。主文档为韩语版 [README.md](README.md)。
+
+<p align="center">
+  <img alt="Windows x64" src="https://img.shields.io/badge/Windows-x64-0078D4">
+  <img alt="Linux x64" src="https://img.shields.io/badge/Linux-x64-FCC624?logo=linux&amp;logoColor=black">
+  <img alt="macOS Universal" src="https://img.shields.io/badge/macOS-Universal-181717?logo=apple&amp;logoColor=white">
+  <img alt="Tauri 2" src="https://img.shields.io/badge/Tauri-2-24C8DB?logo=tauri&amp;logoColor=white">
+  <a href="./LICENSE"><img alt="MIT License" src="https://img.shields.io/badge/License-MIT-green"></a>
+</p>
+
+![Pickle连接器概览页，显示连接状态、公网入口和文件访问趋势](assets/readme/zh-cn/overview.png)
+
+## 界面预览
+
+右下角的配置指引会带你完成文件授权、准备公网连接、接入 Pickle 和首次试用。之后可以在「文件权限」调整目录或磁盘并按需开关本机命令执行，在「连接」复制接入说明与专用令牌，或在「设置 → 数据」管理本机文件索引、日志和专用令牌。
+
+<table>
+  <tr>
+    <td width="33%" align="center">
+      <a href="assets/readme/zh-cn/setup-guide.png"><img src="assets/readme/zh-cn/setup-guide.png" alt="连接页和右下角的首次配置指引，展示接入 Pickle 步骤与并排复制按钮"></a><br>
+      <sub>首次配置 · 接入 Pickle</sub>
+    </td>
+    <td width="33%" align="center">
+      <a href="assets/readme/zh-cn/file-access.png"><img src="assets/readme/zh-cn/file-access.png" alt="文件权限页，展示文件夹授权范围与本机命令执行沙箱开关"></a><br>
+      <sub>文件权限 · 授权范围与命令沙箱</sub>
+    </td>
+    <td width="33%" align="center">
+      <a href="assets/readme/zh-cn/settings.png"><img src="assets/readme/zh-cn/settings.png" alt="设置页，展示常规托盘选项与数据管理板块"></a><br>
+      <sub>设置 · 常规与数据管理</sub>
+    </td>
+  </tr>
+</table>
+
+截图取自改名前的上游 MuseLink，因此仍显示 MuseLink 名称，界面布局相同；目录、地址和访问统计均为演示数据。
+
+## 功能概览
+
+| 能力 | 可以做什么 |
+| --- | --- |
+| 文件授权 | 选择指定文件夹及其子目录，或从本机固定磁盘中选择授权范围，默认保护凭证与敏感系统路径。 |
+| 本机文件工具 | 让 Pickle 按文件名查找文件、列出目录、读取内容，并按需写入与建目录。 |
+| 受控命令执行 | 默认关闭；按需开启后，让 Pickle 在授权项目子目录内运行开发工具与受控 PowerShell/cmd，运行于每工作区独立 SID 的 Windows 写受限沙箱与三档审批弹窗下。 |
+| 公网连接 | 默认使用 Tailscale Funnel，也支持 Cloudflare 命名隧道（自有域名）。 |
+| 专用凭证 | 在「连接」生成并复制 Pickle 接入说明与专用令牌，在「设置 → 数据」轮换、撤销或定位令牌文件，日志自动脱敏令牌。 |
+| 桌面管理 | 按时间、结果、范围与关键词检索日志，在「设置 → 数据」查看占用、清除/导出（JSONL/CSV）日志与管理本机索引；支持应用内检查更新、右下角新版本提醒与同步更新日志弹窗，支持开机静默自启、关闭时最小化到托盘、退出自动回收全部托管子进程，支持한국어 / English / 简体中文 / 日本語。 |
+
+## 下载与安装
+
+在 [GitHub Releases](https://github.com/cheapbutsimilar/MuseLink/releases/latest) 选择 Windows x64、Linux x64 或 macOS（Apple Silicon & Intel 通用版）安装文件（Windows 版本需要 WebView2）。
+
+| 版本 | 下载与启动 |
+| --- | --- |
+| Windows 免安装版 | 下载 `PickleLink-<version>-windows-x64-portable.zip`，完整解压后运行 `muse-connector.exe`（支持新版本提醒与一键跳转下载）。 |
+| Windows 安装版 | 下载 `PickleLink-<version>-windows-x64-setup.exe`，运行安装程序（支持在「关于 → 检查更新」应用内验签下载并自动重启升级）。 |
+| Linux AppImage | 下载 `PickleLink-<version>-linux-x64.AppImage`，赋予执行权限后直接运行（支持应用内验签下载并自动重启升级）。 |
+| Linux deb | 下载 `PickleLink-<version>-linux-x64.deb` 使用包管理器安装（支持新版本提醒、查看更新详情与跳转下载）。 |
+| macOS 安装镜像（通用版） | 下载 `PickleLink-<version>-macos-universal.dmg`，打开后将 `PickleLink.app` 拖入 `Applications`（支持 Apple Silicon 与 Intel，支持新版本提醒与跳转下载）。 |
+| macOS 便携包（通用版） | 下载 `PickleLink-<version>-macos-universal.app.zip`，解压后即可得到 `PickleLink.app`（免挂载镜像）。 |
+
+可用同一 Release 中的 `SHA256SUMS.txt` 校验下载文件。PickleLink 主程序及安装包尚未进行商业代码签名，Windows 可能提示未知发布者。
+
+> **macOS 首次启动特别提示（重要）：** 由于 macOS 包尚未经过 Apple 开发者签名与公证（Notarization），从浏览器下载后首次打开会被系统 Gatekeeper 拦截。请按以下两步放行：
+> 1. 先双击尝试打开一次 `PickleLink.app`，被拦截后打开 **系统设置 → 隐私与安全性**，向下滚动到「安全性」区域点击 **仍要打开**；
+> 2. 若在 macOS Sequoia（15+）上仍提示「已损坏，无法打开」，在终端执行一次清除下载隔离属性命令后即可正常打开：
+>    ```bash
+>    xattr -dr com.apple.quarantine /Applications/PickleLink.app
+>    ```
+> （如更偏好完全本地编译，也可参考下方 [从源码构建 → macOS](#macos)；Linux 同样支持 [从源码构建 → Linux](#linux)。）
+
+## 使用指南
+
+默认连接方式需要安装 [Tailscale](https://tailscale.com/download) 并登录。
+
+1. 在「概览」或「连接」点击「开始指引」。
+2. 选择要授权的文件夹或磁盘。磁盘模式默认选中所有可用的本机固定磁盘，展开下拉框即可调整。
+3. 生成 Pickle 专用令牌，按指引授权 Funnel、开启连接并验证公网入口。
+4. 保存这台电脑的设备名称，再把接入说明发给 Pickle。接入说明包含设备名称、HTTPS 地址、令牌占位符和接口摘要（含 curl / Python 示例），不包含令牌本身；Pickle 索要令牌时，再用「复制专用令牌」单独粘贴。
+5. 在授权范围内挑一份无敏感内容的文件试读，核对 Pickle 返回的内容。
+
+接入多台电脑时，每台电脑使用不同的设备名称、各自的接入说明和专用令牌。请在 Pickle 中点名要访问的设备，例如「在笔记本上找 `hello.txt`」。在「连接」页可以修改设备名称。已接入的设备改名后，复制改名说明并粘贴给 Pickle。收到 Pickle 的回执后，待更新状态会自动清除。也可以在 Pickle 确认新名称后，回到「连接」页手动确认。
+
+第一次保存授权后，文件索引会在后台建立。在「设置 → 数据」可以查看本机数据、文件索引占用/重建、日志清除与导出以及令牌轮换与撤销。「设置 → 常规」可切换界面语言、开机静默自启及关闭窗口时最小化到托盘。
+
+## 权限与连接边界
+
+- **文件与敏感路径保护**：Pickle 的操作受已保存的授权范围和当前系统账户权限约束。默认排除凭证私钥目录、含令牌配置与浏览器凭证库（如 `~/.muse-bridge`、`~/.ssh`、`~/.aws`、`~/.gnupg`、`~/.docker`、`~/.kube`、`~/.azure`、gcloud、`~/.npmrc`、`~/.pypirc`、macOS `~/Library/Keychains` 及 Chrome / Edge / Firefox 凭证容器），并对系统目录、启动项、Shell Profile、`.gitconfig` 与程序自身目录（含 macOS `.app` 包）启用默认写保护；文件读取与原子写入通过已校验的内核句柄完成。
+- **每工作区独立写受限沙箱**：命令执行默认关闭，可在「文件权限」按需开启（开启后请重新复制接入说明发给 Pickle）。命令默认运行在 Windows 写受限沙箱（`CreateRestrictedToken(WRITE_RESTRICTED)` + `JobObject` 内存/进程数硬限制；执行超时由运行时轮询强制，并非 JobObject 的时间限制）中，按工作区路径派生独立 SID，写入范围限于当次指定的具体项目子目录与单任务隔离临时目录（禁止直接对盘符根目录执行，不同项目与父子目录之间互不可写）；但需注意，受限令牌同时包含 `Everyone`（S-1-1-0）与 `RESTRICTED`（S-1-5-12）SID，凡对这些 SID 开放写权限的位置（例如对 `Everyone` 可写的共享文件夹或自定义目录）同样可写。沙箱仅限制写入、不隔离读取，读取以当前执行用户的权限进行；同时剥离内部环境变量、失败即拒（绝不静默降级无沙箱）。
+- **三档风险分流与本机置顶审批**：
+  - **自动放行**：项目内常见只读与标准开发构建/测试命令（如 `git status`/`diff`/`log`、`cargo test`/`check`、`pnpm build`、`pytest` 等），快速命令在短等待内直接返回 HTTP 200 与完整输出；纯只读直调命令不触碰工作区写权限。
+  - **项目会话免打扰**：首次在某项目目录内使用 `powershell`/`cmd`、安装/变更依赖或 `git push` 时，自动唤醒并临时置顶本机审批窗（120 秒未确认自动拒绝），支持通过 `GET /agent/v1/exec/<job_id>?wait_ms=20000` 长轮询实时感知审批与执行结果（无需回到聊天手动回复），可选择「仅允许这一次」或「本次会话允许该项目」（4 小时有效、按目录严格隔离，可在「文件权限 → 收回会话授权」一键撤销）。
+  - **强制单次确认**：触碰敏感目录、命令含跨目录路径（`..`）、强制推送、递归/强制删除、系统管理工具、混淆脚本或显式请求 `unsandboxed` 时，始终要求单次确认，不提供会话免打扰。
+- **紧急中止与审计清理**：关闭命令执行开关、暂停连接、轮换或撤销令牌时，会立即中止全部运行中命令与待审批请求并强杀进程树；审计与运行日志自动脱敏 `mfa_` 专用令牌，支持在「日志」页按「文件」「命令执行」筛选；应用退出时通过 Windows JobObject 自动回收托管的 `Everything.exe`、`cloudflared` 与命令子进程。
+- **权限切换与旧版兼容**：首次保存文件授权时，Pickle 默认可搜索、读取和写入所选范围。切换到指定文件夹时，只保留原授权范围覆盖的操作；从文件夹切换到磁盘时，需要确认对所选磁盘启用全部操作。旧版 File Bridge 的只读配置仍适用于旧接口。
+- **连接与令牌管理**：接入说明不包含令牌，专用令牌只在 Pickle 索要时单独提供。需要停止访问时，可以暂停连接或撤销令牌；轮换后需要把新令牌重新交给 Pickle。Cloudflare 命名隧道需要账户下的可用域名，切换提供方导致公网地址变化时需更新 Pickle 中的连接地址。
+- **文件大小限制与大文件读取**：新版 `/agent/v1/read` 整文件 JSON 读取上限为 **10 MiB**；同时支持 `offset`/`limit` 分片读取（对文件总大小**无硬上限**，JSON 单片默认 2 MiB、上限 4 MiB，配合 `if_match` / `ETag` 防止中途变更）以及 `raw=1` 原始二进制直传（无 Base64 膨胀，单次上限 32 MiB，超过 4 MiB 推荐按 4 MiB 分片，兼顾速度与隧道稳定性）。单文件写入上限为 **10 MiB**，旧版 `/api/read` 保持 **2 MiB** 以兼容 v0.3 协议。
+
+## 从源码构建
+
+### Windows
+
+准备 Windows、WebView2、Node.js 22.12 或更新版本、pnpm、Rust MSVC 工具链与 Visual Studio C++ Build Tools。在仓库根目录运行下面的命令启动开发环境。
+
+```powershell
+pnpm -C muse-connector install --frozen-lockfile
+pnpm -C muse-connector tauri dev
+```
+
+开发模式使用独立的本机配置与模拟连接。以下命令用于构建前端、运行测试和生成 NSIS 安装包。
+
+```powershell
+pnpm -C muse-connector build
+cargo test --manifest-path muse-connector/src-tauri/Cargo.toml --locked
+pnpm -C muse-connector tauri build --bundles nsis
+```
+
+安装包输出在 `muse-connector/src-tauri/target/release/bundle/nsis/`。如未配置更新签名私钥 `TAURI_SIGNING_PRIVATE_KEY`，本地构建未签名安装包请附加 `--config '{\"bundle\":{\"createUpdaterArtifacts\":false}}'`；如只需 EXE，运行 `pnpm -C muse-connector tauri build --no-bundle`，输出为 `muse-connector/src-tauri/target/release/muse-connector.exe`。
+
+### Linux
+
+需要 Rust 工具链、Node.js 22.12 或更新版本、pnpm，以及系统依赖包：`build-essential`、`pkg-config`、`libwebkit2gtk-4.1-dev`、`libgtk-3-dev`、`libayatana-appindicator3-dev`、`librsvg2-dev`、`libsoup-3.0-dev`、`libxdo-dev`、`libssl-dev`。在 Debian/Ubuntu 上可执行：
+
+```bash
+sudo apt install build-essential pkg-config libwebkit2gtk-4.1-dev libgtk-3-dev \
+  libayatana-appindicator3-dev librsvg2-dev libsoup-3.0-dev libxdo-dev libssl-dev
+```
+
+在仓库根目录运行：
+
+```bash
+pnpm -C muse-connector install --frozen-lockfile
+pnpm -C muse-connector build
+cargo test --manifest-path muse-connector/src-tauri/Cargo.toml --locked
+pnpm -C muse-connector tauri build --no-bundle
+```
+
+发布二进制位于 `muse-connector/src-tauri/target/release/muse-connector`。本地界面开发同样使用 `pnpm -C muse-connector tauri dev`（与 Windows 相同的隔离配置）。
+
+**配置：** 在 Linux 上安装 Tailscale 后，需执行一次 `sudo tailscale set --operator=$USER`，否则应用无法配置 Funnel（serve 配置会被拒绝）。
+
+**限制：** 沙箱命令执行（`exec`）目前仅支持 Windows；在 Linux 上保持关闭并以失败收口。
+
+### macOS
+
+需要 Rust 工具链、Node.js 22.12 或更新版本、pnpm，以及 Xcode Command Line Tools（`xcode-select --install`）。在仓库根目录运行：
+
+```bash
+pnpm -C muse-connector install --frozen-lockfile
+pnpm -C muse-connector build
+cargo test --manifest-path muse-connector/src-tauri/Cargo.toml --locked
+pnpm -C muse-connector tauri build --bundles app --config '{"bundle":{"createUpdaterArtifacts":false}}'
+```
+
+应用包输出在 `muse-connector/src-tauri/target/release/bundle/macos/`。如只需二进制，运行 `pnpm -C muse-connector tauri build --no-bundle`，输出为 `muse-connector/src-tauri/target/release/muse-connector`。本地界面开发同样使用 `pnpm -C muse-connector tauri dev`（与 Windows 相同的隔离配置）。
+
+**配置：** 从官网或 Mac App Store 安装 Tailscale 应用并登录即可；应用会自动发现应用包内的命令行工具（`/Applications/Tailscale.app/Contents/MacOS/Tailscale`），Homebrew 安装的 `tailscale` / `cloudflared`（`/opt/homebrew/bin`）同样会被发现。使用「管理本机磁盘（整机授权）」访问桌面、文稿或下载等受保护目录时，请在系统弹窗中点击允许，或在「系统设置 → 隐私与安全性」为 `PickleLink` 授予对应权限或「完全磁盘访问权限」。
+
+**限制：** 沙箱命令执行（`exec`）目前仅支持 Windows；在 macOS 上保持关闭并以失败收口。macOS 构建目前未签名、未公证，仅供本地从源码构建运行；从浏览器下载的应用包可能会被 Gatekeeper 拦截。
+
+## 社区
+
+欢迎通过本仓库的 GitHub Issues 提交可公开的问题、兼容性反馈和功能建议。PickleLink 特有的问题请不要提交到上游 MuseLink。
+
+## 许可证与致谢
+
+本项目采用 [MIT License](./LICENSE) 开源，基于 [Aenvo/MuseLink](https://github.com/Aenvo/MuseLink) 分支，并在 `LICENSE` 中保留原始版权声明（Copyright (c) 2026 Aenvo）。旧版文件接口基于 [muse-file-bridge](https://github.com/TTNAN/muse-file-bridge) v0.3 协议；第三方许可与随包组件声明见 [THIRD_PARTY_NOTICES.md](./THIRD_PARTY_NOTICES.md)。

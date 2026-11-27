@@ -23,7 +23,7 @@ export default function DeviceNameField({
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between sm:gap-6">
             <div className="flex min-w-0 flex-col gap-1">
               <FieldLabel htmlFor={id}>{t("设备名称")}</FieldLabel>
-              <FieldDescription id={`${id}-help`}>{t("用来区分不同的电脑，更新后需重新发给 Muse")}</FieldDescription>
+              <FieldDescription id={`${id}-help`}>{t("用来区分不同的电脑，更新后需重新发给 Pickle")}</FieldDescription>
             </div>
             <Input
               id={id}
@@ -75,7 +75,7 @@ export default function DeviceNameField({
           <Button type="submit" size="sm" disabled={!canSave}>{t("保存名称")}</Button>
           {dirty ? <Button type="button" size="sm" variant="ghost" disabled={disabled} onClick={() => update(null)}>{t("取消")}</Button> : null}
         </div>
-        <FieldDescription id={`${id}-help`}>{t("用来区分不同的电脑，更新后需重新发给 Muse")}</FieldDescription>
+        <FieldDescription id={`${id}-help`}>{t("用来区分不同的电脑，更新后需重新发给 Pickle")}</FieldDescription>
         {invalid ? <FieldError id={`${id}-error`}>{t("请输入 1–32 个字符，可用文字、0–9、空格、连字符和下划线，首尾不能有空格。")}</FieldError> : null}
         {error ? <FieldError>{error}</FieldError> : null}
       </Field>

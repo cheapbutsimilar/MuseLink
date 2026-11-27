@@ -10,7 +10,7 @@ param(
     [string]$LinuxDebPath,
     [string]$MacosDmgPath,
     [string]$MacosZipPath,
-    [string]$Repository = 'Aenvo/MuseLink',
+    [string]$Repository = 'cheapbutsimilar/MuseLink',
     # 可选覆盖下载基址（例如第二阶段接入 Cloudflare R2 自定义域名镜像时传入）。
     [string]$BaseDownloadUrl
 )
@@ -65,7 +65,7 @@ if ($hasLinuxUpdater -and ([string]::IsNullOrWhiteSpace($LinuxAppImagePath) -or 
 $outDir = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($OutputDirectory)
 $null = [IO.Directory]::CreateDirectory($outDir)
 
-$winAssetName = "MuseLink-$version-windows-x64-setup.exe"
+$winAssetName = "PickleLink-$version-windows-x64-setup.exe"
 $winSigAssetName = "$winAssetName.sig"
 $baseUrl = if ([string]::IsNullOrWhiteSpace($BaseDownloadUrl)) {
     "https://github.com/$Repository/releases/download/$Tag"
@@ -90,7 +90,7 @@ if ($sigFile.FullName -ne $stagedWinSig) {
 $checksumTargets = @($stagedWinInstaller, $stagedWinSig)
 if (-not [string]::IsNullOrWhiteSpace($PortableZipPath)) {
     $zipItem = Get-Item -LiteralPath $PortableZipPath
-    $zipAssetName = "MuseLink-$version-windows-x64-portable.zip"
+    $zipAssetName = "PickleLink-$version-windows-x64-portable.zip"
     $stagedZip = Join-Path $outDir $zipAssetName
     if ($zipItem.FullName -ne $stagedZip) {
         Copy-Item -LiteralPath $zipItem.FullName -Destination $stagedZip -Force
@@ -120,7 +120,7 @@ if ($hasLinuxUpdater) {
     if ([string]::IsNullOrWhiteSpace($linuxSignature)) {
         throw "Linux signature file is empty: $($linuxSigFile.FullName)"
     }
-    $linuxAssetName = "MuseLink-$version-linux-x64.AppImage"
+    $linuxAssetName = "PickleLink-$version-linux-x64.AppImage"
     $linuxSigAssetName = "$linuxAssetName.sig"
     $linuxDownloadUrl = "$baseUrl/$linuxAssetName"
     $stagedLinuxAppImage = Join-Path $outDir $linuxAssetName
@@ -143,7 +143,7 @@ if (-not [string]::IsNullOrWhiteSpace($LinuxDebPath)) {
     if ($debItem.PSIsContainer -or $debItem.Extension -ne '.deb') {
         throw 'LinuxDebPath must point to a .deb package.'
     }
-    $debAssetName = "MuseLink-$version-linux-x64.deb"
+    $debAssetName = "PickleLink-$version-linux-x64.deb"
     $stagedDeb = Join-Path $outDir $debAssetName
     if ($debItem.FullName -ne $stagedDeb) {
         Copy-Item -LiteralPath $debItem.FullName -Destination $stagedDeb -Force
@@ -156,7 +156,7 @@ if (-not [string]::IsNullOrWhiteSpace($MacosDmgPath)) {
     if ($dmgItem.PSIsContainer -or $dmgItem.Extension -ne '.dmg') {
         throw 'MacosDmgPath must point to a .dmg disk image.'
     }
-    $dmgAssetName = "MuseLink-$version-macos-universal.dmg"
+    $dmgAssetName = "PickleLink-$version-macos-universal.dmg"
     $stagedDmg = Join-Path $outDir $dmgAssetName
     if ($dmgItem.FullName -ne $stagedDmg) {
         Copy-Item -LiteralPath $dmgItem.FullName -Destination $stagedDmg -Force
@@ -169,7 +169,7 @@ if (-not [string]::IsNullOrWhiteSpace($MacosZipPath)) {
     if ($macZipItem.PSIsContainer -or $macZipItem.Extension -ne '.zip') {
         throw 'MacosZipPath must point to a .zip archive.'
     }
-    $macZipAssetName = "MuseLink-$version-macos-universal.app.zip"
+    $macZipAssetName = "PickleLink-$version-macos-universal.app.zip"
     $stagedMacZip = Join-Path $outDir $macZipAssetName
     if ($macZipItem.FullName -ne $stagedMacZip) {
         Copy-Item -LiteralPath $macZipItem.FullName -Destination $stagedMacZip -Force
@@ -178,7 +178,7 @@ if (-not [string]::IsNullOrWhiteSpace($MacosZipPath)) {
 }
 
 $changelogPath = Join-Path $repoRoot 'CHANGELOG.md'
-$releaseNotes = "MuseLink $Tag"
+$releaseNotes = "PickleLink $Tag"
 if (Test-Path -LiteralPath $changelogPath -PathType Leaf) {
     $changelogText = (Get-Content -Raw -Encoding UTF8 -LiteralPath $changelogPath) -replace "`r`n", "`n"
     $pattern = "(?ms)^##\s+\[v?$([regex]::Escape($version))\][^\n]*\n(.*?)(?=^##\s+\[|\z)"

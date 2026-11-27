@@ -1,10 +1,18 @@
 # 更新日志
 
-[简体中文](CHANGELOG.md) · [English](CHANGELOG.en.md) · [返回 README](README.md)
+[简体中文](CHANGELOG.md) · [English](CHANGELOG.en.md) · [返回 README](README.zh-CN.md)
 
-本文件记录 MuseLink / Muse连接器 的功能更新、安全加固与问题修复，随版本发布与推送同步维护。
+本文件记录 PickleLink / Pickle连接器（基于 [Aenvo/MuseLink](https://github.com/Aenvo/MuseLink) 的分支，v0.3.1 及更早条目为上游 MuseLink 的历史记录）的功能更新、安全加固与问题修复，随版本发布与推送同步维护。
 
 ## [Unreleased]
+
+### PickleLink 分支
+- **面向 Pickle 的改名**：应用名称、窗口标题、托盘、安装包名称与全部界面文案改为 PickleLink / Pickle。为保持与上游 MuseLink 兼容，内部名称（crate 与包名 `muse-connector`、应用标识、数据目录、`MUSE_CONNECTOR_*` 变量）保持不变。
+- **韩语界面**：界面、托盘菜单、窗口标题与原生对话框新增完整韩语（`ko`）翻译。未保存语言时默认使用韩语；仍可在「设置 → 常规」切换 English、简体中文与日本語。韩语界面下内嵌更新日志回退为英文。
+- **Pickle 接入说明**：「连接」页的「复制接入说明」现在复制面向 Pickle 聊天的说明：设备名称、隧道 HTTPS 地址、`<PICKLELINK_TOKEN>` 占位符与令牌使用规则（说明中不包含令牌本身）、接口摘要，以及可直接运行的 `curl` / Python 示例。改名说明也按相同方式重写。
+- **新增 `GET /agent/v1/health` 接口**：与其他 `/agent/v1` 接口一样使用专用令牌鉴权，返回 `ok`、`service`、`version` 以及搜索、读取、写入是否已授权，不暴露目录别名或路径。
+- **更新源与链接**：更新检查、发布页链接与同步更新日志改为指向本分支仓库，避免 PickleLink 被上游 MuseLink 的发布版本覆盖。内置 Minisign 公钥仍为上游公钥；在本分支使用自己的密钥签名发布之前，应用内更新安装不可用。
+- **文档**：`README.md` 改为韩语主文档，`README.en.md`、`README.zh-CN.md` 与 `README.ja.md` 同步更新为 PickleLink，并注明原 MIT 许可项目的来源。
 
 ### 安全与稳定性加固
 - **扩大默认读取保护范围**：`.npmrc`、`.pypirc` 由仅写保护升级为读 / 搜索 / 写全面保护；新增对 `.docker`、`.kube`、`.azure`、gcloud 凭证目录以及各平台浏览器凭证库的默认保护（Windows：Chrome / Edge 的 `User Data` 与 Firefox 的 `Profiles`；macOS：Application Support 下的 Chrome / Edge / Firefox，配合既有 `~/Library/Keychains` 保护；Linux：`google-chrome` / `chromium` / `microsoft-edge` 与 `.mozilla/firefox`），避免磁盘授权或主目录授权时令牌与登录数据被读取。

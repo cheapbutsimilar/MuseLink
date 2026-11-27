@@ -36,13 +36,16 @@ pub struct ProviderSettings {
 
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq, Default)]
 pub enum Language {
-    #[default]
     #[serde(rename = "zh-CN")]
     Chinese,
     #[serde(rename = "en")]
     English,
     #[serde(rename = "ja")]
     Japanese,
+    /// PickleLink 面向韩国用户，未保存语言时默认使用韩语界面。
+    #[default]
+    #[serde(rename = "ko")]
+    Korean,
 }
 
 impl Language {
@@ -51,16 +54,18 @@ impl Language {
         chinese: &'static str,
         english: &'static str,
         japanese: &'static str,
+        korean: &'static str,
     ) -> &'static str {
         match self {
             Self::Chinese => chinese,
             Self::English => english,
             Self::Japanese => japanese,
+            Self::Korean => korean,
         }
     }
 
     pub fn product_name(self) -> &'static str {
-        self.text("Muse连接器", "MuseLink", "MuseLink")
+        self.text("Pickle连接器", "PickleLink", "PickleLink", "PickleLink")
     }
 }
 
@@ -174,9 +179,19 @@ impl RuntimeProfile {
     }
     pub fn window_title(&self, language: Language) -> String {
         let suffix = if self.onboarding_qa {
-            language.text(" · 首次配置验收", " · Setup QA", " · 初回設定の確認")
+            language.text(
+                " · 首次配置验收",
+                " · Setup QA",
+                " · 初回設定の確認",
+                " · 초기 설정 검수",
+            )
         } else if self.is_development() {
-            language.text(" · 开发隔离", " · Development", " · 開発モード")
+            language.text(
+                " · 开发隔离",
+                " · Development",
+                " · 開発モード",
+                " · 개발 모드",
+            )
         } else {
             ""
         };
@@ -272,7 +287,7 @@ impl RuntimeProfile {
                 .create_new(true)
                 .open(sample.join("hello.txt"))
             {
-                Ok(mut file) => std::io::Write::write_all(&mut file, b"Hello, Muse!\n")
+                Ok(mut file) => std::io::Write::write_all(&mut file, b"Hello, Pickle!\n")
                     .map_err(|e| e.to_string())?,
                 Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => (),
                 Err(e) => return Err(e.to_string()),
@@ -330,7 +345,11 @@ mod tests {
         };
         std::fs::write(profile.state_path(), r#"{"start_minimized":true}"#).unwrap();
         let mut state = profile.load_desktop().unwrap();
-        assert_eq!(state.language, Language::Chinese);
+        assert_eq!(state.language, Language::Korean);
+        assert_eq!(
+            profile.window_title(state.language),
+            "PickleLink · 개발 모드"
+        );
         state.language = Language::English;
         profile.save_desktop(&state).unwrap();
 
@@ -339,7 +358,7 @@ mod tests {
         assert!(reopened.start_minimized);
         assert_eq!(
             profile.window_title(reopened.language),
-            "MuseLink · Development"
+            "PickleLink · Development"
         );
         state.language = Language::Japanese;
         profile.save_desktop(&state).unwrap();
@@ -347,7 +366,7 @@ mod tests {
         assert_eq!(reopened_ja.language, Language::Japanese);
         assert_eq!(
             profile.window_title(reopened_ja.language),
-            "MuseLink · 開発モード"
+            "PickleLink · 開発モード"
         );
         assert!(!DesktopState::default().start_minimized);
         assert!(DesktopState::default().close_to_tray);

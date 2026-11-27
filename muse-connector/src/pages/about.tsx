@@ -10,7 +10,7 @@ import { Spinner } from "@/components/ui/spinner";
 import { formatBytes } from "@/lib/use-bridge";
 import type { UpdaterModel } from "@/lib/use-updater";
 
-const githubRepositoryUrl = "https://github.com/Aenvo/MuseLink";
+const githubRepositoryUrl = "https://github.com/cheapbutsimilar/MuseLink";
 
 export default function About({
   version,
@@ -61,7 +61,7 @@ export default function About({
           <div className="flex min-w-0 items-center gap-3">
             <img src={appIcon} alt="" width={48} height={48} className="size-12 shrink-0" />
             <div className="min-w-0">
-              <CardTitle id="about-title">{t("Muse连接器")}</CardTitle>
+              <CardTitle id="about-title">{t("Pickle连接器")}</CardTitle>
               <CardDescription>{t("版本 v{0}", version)}</CardDescription>
             </div>
           </div>
@@ -147,7 +147,7 @@ export default function About({
 
       <Separator />
       <CardFooter className="bg-muted px-6 py-4">
-        <p>{t("如果 Muse连接器帮到了你，欢迎在 GitHub 点个 Star :)")}</p>
+        <p>{t("如果 Pickle连接器帮到了你，欢迎在 GitHub 点个 Star :)")}</p>
       </CardFooter>
     </Card>
   );

@@ -109,8 +109,8 @@ export default function Connection({
           <DeviceNameField id="connection-device-name" deviceName={deviceName} layout="inline" />
           {deviceName.pending ? (
             <div className="flex flex-col gap-2 border-t pt-4">
-              <p role="status" className="text-sm">{t("待在 Muse 中更新")}</p>
-              <p className="text-caption text-muted-foreground">{t(deviceName.copyRename ? "复制说明并粘贴给 Muse，改名确认后会自动清除这条状态。" : "恢复公网连接后可复制改名说明。")}</p>
+              <p role="status" className="text-sm">{t("待在 Pickle 中更新")}</p>
+              <p className="text-caption text-muted-foreground">{t(deviceName.copyRename ? "复制说明并粘贴给 Pickle，改名确认后会自动清除这条状态。" : "恢复公网连接后可复制改名说明。")}</p>
               {deviceName.manualCopy ? (
                 <textarea
                   aria-label={t("改名说明")}
@@ -123,9 +123,9 @@ export default function Connection({
               ) : null}
               <div className="flex flex-wrap gap-2">
                 <Button type="button" size="sm" disabled={!deviceName.copyRename} onClick={() => void deviceName.copyRename?.().then(ok => {
-                  if (ok) toast.success(t("改名说明已复制，请粘贴给 Muse。"));
+                  if (ok) toast.success(t("改名说明已复制，请粘贴给 Pickle。"));
                 })}>{t("复制改名说明")}</Button>
-                <Button type="button" size="sm" variant="outline" disabled={!!busy} onClick={() => void deviceName.confirmUpdate()}>{t("我已在 Muse 更新")}</Button>
+                <Button type="button" size="sm" variant="outline" disabled={!!busy} onClick={() => void deviceName.confirmUpdate()}>{t("我已在 Pickle 更新")}</Button>
               </div>
             </div>
           ) : null}
@@ -148,7 +148,7 @@ export default function Connection({
         const provider = normalize(draft);
         const providerName = t(providerLabels[provider.kind]);
         const timing = s.desktop.desired_enabled ? t("切换将短暂中断连接。") : t("更改将在下次开启连接时使用。");
-        confirm({ title: t("应用连接更改？"), description: t("将使用 {0}。{1}入口地址改变后需要在 Muse 更新地址。", providerName, timing), action: t("应用更改"), execute: async () => {
+        confirm({ title: t("应用连接更改？"), description: t("将使用 {0}。{1}入口地址改变后需要在 Pickle 更新地址。", providerName, timing), action: t("应用更改"), execute: async () => {
           const result = await run(t("正在应用连接方式"), "save_provider", { provider }, t("连接方式已应用"));
           if (result.ok) setDraft(provider);
           return result.ok;
@@ -171,7 +171,7 @@ export default function Connection({
             </Field>
             <Field data-invalid={touched.hostname && !!errors.hostname}>
               <FieldLabel htmlFor="hostname">{t("主机名")}</FieldLabel>
-              <Input ref={hostnameInput} id="hostname" name="hostname" autoComplete="off" spellCheck={false} required value={draft.hostname} onBlur={() => setTouched(v => ({ ...v, hostname: true }))} onChange={e => { setDraft(v => ({ ...v, hostname: e.target.value })); setRouted(false); }} aria-invalid={touched.hostname && !!errors.hostname} aria-describedby={touched.hostname && errors.hostname ? "hostname-error" : "hostname-help"} placeholder={t("例如 muse.example.com")} />
+              <Input ref={hostnameInput} id="hostname" name="hostname" autoComplete="off" spellCheck={false} required value={draft.hostname} onBlur={() => setTouched(v => ({ ...v, hostname: true }))} onChange={e => { setDraft(v => ({ ...v, hostname: e.target.value })); setRouted(false); }} aria-invalid={touched.hostname && !!errors.hostname} aria-describedby={touched.hostname && errors.hostname ? "hostname-error" : "hostname-help"} placeholder={t("例如 pickle.example.com")} />
               <FieldDescription id="hostname-help">{t("只填写域名，不含 https://、端口或路径。")}</FieldDescription>
               {touched.hostname && errors.hostname ? <FieldError id="hostname-error">{errors.hostname}</FieldError> : null}
             </Field>
@@ -203,7 +203,7 @@ export default function Connection({
       <FieldGroup>
         <Field><FieldLabel>{t("账户授权")}</FieldLabel><FieldDescription>{t("在浏览器选择可用域名并完成授权，凭证保存在本机。")}</FieldDescription><div className="flex flex-wrap gap-3"><Button variant="outline" disabled={!!busy || development || !installed} onClick={async () => { const result = await command("login"); if (result.ok) { setAuthorized(true); await refreshTunnels(); } }}><ExternalLink data-icon="inline-start" />{t("打开浏览器授权")}</Button><Button variant="ghost" disabled={!!busy || development} onClick={() => void run(t("正在打开域名控制台"), "open_tool_setup", { tool: "domains" })}>{t("查看账户域名")}</Button></div></Field><Separator />
         <Field><FieldLabel htmlFor="existing-tunnel">{t("已有隧道")}</FieldLabel><Select name="existing_tunnel" value={tunnels.some(t => t.id === draft.tunnel_id) ? draft.tunnel_id : ""} onValueChange={value => { setDraft(v => ({ ...v, tunnel_id: value })); setRouted(false); }}><SelectTrigger id="existing-tunnel" className="w-full"><SelectValue placeholder={t("授权后刷新列表")} /></SelectTrigger><SelectContent><SelectGroup>{tunnels.map(t => <SelectItem value={t.id} key={t.id}>{t.name} · {t.id.slice(0, 8)}</SelectItem>)}</SelectGroup></SelectContent></Select><Button variant="outline" className="self-start" disabled={!!busy || development || !installed} onClick={() => void refreshTunnels()}><RefreshCw data-icon="inline-start" />{t("刷新隧道列表")}</Button></Field>
-        <Field><FieldLabel htmlFor="new-tunnel-name">{t("创建新隧道")}</FieldLabel><Input id="new-tunnel-name" name="new_tunnel_name" autoComplete="off" spellCheck={false} value={newName} onChange={e => setNewName(e.target.value)} placeholder={t("例如 muse-files")} /><Button variant="outline" className="self-start" disabled={!!busy || development || !installed || !/^[a-zA-Z0-9_-]{1,100}$/.test(newName.trim())} onClick={() => confirm({ title: t("创建 Cloudflare 隧道？"), description: t("将在当前已授权账户创建 {0}，不会覆盖已有隧道。", newName.trim()), action: t("创建隧道"), execute: async () => { const result = await command("create", { name: newName.trim() }); if (result.ok) await refreshTunnels(); return result.ok; } })}>{t("确认创建隧道")}</Button></Field><Separator />
+        <Field><FieldLabel htmlFor="new-tunnel-name">{t("创建新隧道")}</FieldLabel><Input id="new-tunnel-name" name="new_tunnel_name" autoComplete="off" spellCheck={false} value={newName} onChange={e => setNewName(e.target.value)} placeholder={t("例如 pickle-files")} /><Button variant="outline" className="self-start" disabled={!!busy || development || !installed || !/^[a-zA-Z0-9_-]{1,100}$/.test(newName.trim())} onClick={() => confirm({ title: t("创建 Cloudflare 隧道？"), description: t("将在当前已授权账户创建 {0}，不会覆盖已有隧道。", newName.trim()), action: t("创建隧道"), execute: async () => { const result = await command("create", { name: newName.trim() }); if (result.ok) await refreshTunnels(); return result.ok; } })}>{t("确认创建隧道")}</Button></Field><Separator />
         <Field><FieldLabel>{t("绑定主机名")}</FieldLabel><FieldDescription>{t("将上方主机名绑定到所选隧道。已有冲突记录将报错。")}</FieldDescription><Button variant="outline" className="self-start" disabled={!!busy || development || !installed || !valid} onClick={() => confirm({ title: t("绑定此主机名？"), description: t("将在 Cloudflare 将 {0} 绑定至隧道 {1}。成功后再应用连接更改。", draft.hostname.trim(), draft.tunnel_id.trim()), action: t("确认绑定"), execute: async () => { const result = await command("route", { name: draft.tunnel_id.trim(), hostname: draft.hostname.trim() }); if (result.ok) setRouted(true); return result.ok; } })}>{routed ? t("主机名已绑定") : t("确认绑定主机名")}</Button></Field>
       </FieldGroup>
     </CardContent></Card> : null}

@@ -39,9 +39,10 @@ interface ReleaseNode {
 }
 
 const fallbackRemoteUrls = {
-  "zh-CN": "https://github.com/Aenvo/MuseLink/blob/main/CHANGELOG.md",
-  en: "https://github.com/Aenvo/MuseLink/blob/main/CHANGELOG.en.md",
-  ja: "https://github.com/Aenvo/MuseLink/blob/main/CHANGELOG.en.md",
+  "zh-CN": "https://github.com/cheapbutsimilar/MuseLink/blob/main/CHANGELOG.md",
+  en: "https://github.com/cheapbutsimilar/MuseLink/blob/main/CHANGELOG.en.md",
+  ja: "https://github.com/cheapbutsimilar/MuseLink/blob/main/CHANGELOG.en.md",
+  ko: "https://github.com/cheapbutsimilar/MuseLink/blob/main/CHANGELOG.en.md",
 } as const;
 
 function normalizeVersion(version: string) {

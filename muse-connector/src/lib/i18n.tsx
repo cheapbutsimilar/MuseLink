@@ -1,12 +1,14 @@
 import { createContext, useCallback, useContext, useEffect, type ReactNode } from "react";
 import { english, japanese } from "@/lib/messages";
+import { korean } from "@/lib/messages.ko";
 
-export type Language = "zh-CN" | "en" | "ja";
+export type Language = "zh-CN" | "en" | "ja" | "ko";
+export const defaultLanguage: Language = "ko";
 type Message = keyof typeof english;
 export type Translate = (message: Message, ...values: (string | number)[]) => string;
 
-const LanguageContext = createContext<Language>("zh-CN");
-const catalogs: Record<Exclude<Language, "zh-CN">, Record<Message, string>> = { en: english, ja: japanese };
+const LanguageContext = createContext<Language>(defaultLanguage);
+const catalogs: Record<Exclude<Language, "zh-CN">, Record<Message, string>> = { en: english, ja: japanese, ko: korean };
 const diagnosticPatterns = [
   [/^读取连接器状态失败：([\s\S]+)$/, "读取连接器状态失败：{0}"],
   [/^本地 API 正常，隧道不可用：([\s\S]+)$/, "本地 API 正常，隧道不可用：{0}"],
@@ -18,7 +20,7 @@ const diagnosticPatterns = [
 export function LanguageProvider({ language, children }: { language: Language; children: ReactNode }) {
   useEffect(() => {
     document.documentElement.lang = language;
-    document.title = language === "zh-CN" ? "Muse连接器" : catalogs[language]["Muse连接器"];
+    document.title = language === "zh-CN" ? "Pickle连接器" : catalogs[language]["Pickle连接器"];
   }, [language]);
 
   return <LanguageContext.Provider value={language}>{children}</LanguageContext.Provider>;

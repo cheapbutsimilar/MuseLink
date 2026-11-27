@@ -22,15 +22,17 @@ use std::time::{Duration, Instant};
 use tauri::{AppHandle, Emitter, State};
 use tauri_plugin_updater::{Error as UpdaterError, Update, UpdaterExt};
 
-pub const RELEASES_PAGE_URL: &str = "https://github.com/Aenvo/MuseLink/releases/latest";
+pub const RELEASES_PAGE_URL: &str = "https://github.com/cheapbutsimilar/MuseLink/releases/latest";
 const DEFAULT_MANIFEST_URL: &str =
-    "https://github.com/Aenvo/MuseLink/releases/latest/download/latest.json";
+    "https://github.com/cheapbutsimilar/MuseLink/releases/latest/download/latest.json";
 const CHANGELOG_RAW_ZH_URL: &str =
-    "https://raw.githubusercontent.com/Aenvo/MuseLink/main/CHANGELOG.md";
+    "https://raw.githubusercontent.com/cheapbutsimilar/MuseLink/main/CHANGELOG.md";
 const CHANGELOG_RAW_EN_URL: &str =
-    "https://raw.githubusercontent.com/Aenvo/MuseLink/main/CHANGELOG.en.md";
-const CHANGELOG_WEB_ZH_URL: &str = "https://github.com/Aenvo/MuseLink/blob/main/CHANGELOG.md";
-const CHANGELOG_WEB_EN_URL: &str = "https://github.com/Aenvo/MuseLink/blob/main/CHANGELOG.en.md";
+    "https://raw.githubusercontent.com/cheapbutsimilar/MuseLink/main/CHANGELOG.en.md";
+const CHANGELOG_WEB_ZH_URL: &str =
+    "https://github.com/cheapbutsimilar/MuseLink/blob/main/CHANGELOG.md";
+const CHANGELOG_WEB_EN_URL: &str =
+    "https://github.com/cheapbutsimilar/MuseLink/blob/main/CHANGELOG.en.md";
 
 const BUNDLED_CHANGELOG_ZH: &str = include_str!("../../../CHANGELOG.md");
 const BUNDLED_CHANGELOG_EN: &str = include_str!("../../../CHANGELOG.en.md");
@@ -253,7 +255,7 @@ fn changelog_urls(language: Language) -> (&'static str, &'static str, &'static s
             CHANGELOG_RAW_ZH_URL,
             CHANGELOG_WEB_ZH_URL,
         ),
-        Language::English | Language::Japanese => (
+        Language::English | Language::Japanese | Language::Korean => (
             "en",
             BUNDLED_CHANGELOG_EN,
             CHANGELOG_RAW_EN_URL,
@@ -296,7 +298,7 @@ pub async fn fetch_remote_changelog(
     let client = reqwest::Client::builder()
         .redirect(reqwest::redirect::Policy::none())
         .timeout(CHANGELOG_TIMEOUT)
-        .user_agent(concat!("MuseLink/", env!("CARGO_PKG_VERSION")))
+        .user_agent(concat!("PickleLink/", env!("CARGO_PKG_VERSION")))
         .build()
         .map_err(|_| "无法初始化更新日志请求客户端".to_string())?;
     let mut response = client
@@ -406,7 +408,7 @@ async fn check_static_manifest(
             }
         }))
         .timeout(CHECK_TIMEOUT)
-        .user_agent(concat!("MuseLink/", env!("CARGO_PKG_VERSION")))
+        .user_agent(concat!("PickleLink/", env!("CARGO_PKG_VERSION")))
         .build()
         .map_err(|_| "更新检查暂时不可用，请稍后重试".to_string())?;
     let mut response = client.get(&endpoint).send().await.map_err(|error| {
@@ -753,7 +755,7 @@ mod tests {
             "version": "v0.2.2",
             "platforms": {
                 "windows-x86_64": {
-                    "url": "https://github.com/Aenvo/MuseLink/releases/download/v0.2.2/MuseLink-0.2.2-windows-x64-setup.exe",
+                    "url": "https://github.com/cheapbutsimilar/MuseLink/releases/download/v0.2.2/PickleLink-0.2.2-windows-x64-setup.exe",
                     "signature": "disposable-invalid-signature"
                 }
             }

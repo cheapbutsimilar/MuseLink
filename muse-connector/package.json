@@ -2,12 +2,12 @@
   "name": "muse-connector",
   "private": true,
   "version": "0.3.1",
-  "description": "MuseLink desktop UI for connecting Muse to authorized local files on Windows, Linux, and macOS, plus optional Windows sandboxed commands.",
+  "description": "PickleLink desktop UI for connecting the Pickle AI assistant to authorized local files on Windows, Linux, and macOS, plus optional Windows sandboxed commands. Fork of Aenvo/MuseLink.",
   "license": "MIT",
-  "homepage": "https://github.com/Aenvo/MuseLink",
+  "homepage": "https://github.com/cheapbutsimilar/MuseLink",
   "repository": {
     "type": "git",
-    "url": "https://github.com/Aenvo/MuseLink.git",
+    "url": "https://github.com/cheapbutsimilar/MuseLink.git",
     "directory": "muse-connector"
   },
   "type": "module",
