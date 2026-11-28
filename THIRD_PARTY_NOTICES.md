@@ -1,10 +1,14 @@
 # Third-party notices
 
-MuseLink itself is licensed under the [MIT License](./LICENSE). This document lists third-party software referenced by or bundled with MuseLink distributions.
+PickleLink itself is licensed under the [MIT License](./LICENSE). This document lists third-party software referenced by or bundled with PickleLink distributions.
+
+## MuseLink (upstream)
+
+PickleLink is a fork of [Aenvo/MuseLink](https://github.com/Aenvo/MuseLink), used under the MIT License. The original copyright notice (Copyright (c) 2026 Aenvo) is retained in [LICENSE](./LICENSE).
 
 ## muse-file-bridge
 
-MuseLink's legacy file API is based on the [muse-file-bridge](https://github.com/TTNAN/muse-file-bridge) v0.3 protocol.
+PickleLink's legacy file API is based on the [muse-file-bridge](https://github.com/TTNAN/muse-file-bridge) v0.3 protocol.
 
 MIT License
 

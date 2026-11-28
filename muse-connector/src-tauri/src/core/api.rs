@@ -618,6 +618,7 @@ pub fn json_resp(code: u16, body: &impl Serialize) -> Response {
 
 pub fn router(state: ApiState) -> Router {
     let agent = Router::new()
+        .route("/health", get(agent_health))
         .route("/roots", get(agent_roots))
         .route("/locations/desktop", get(agent_desktop))
         .route("/search", post(agent_search))
@@ -727,6 +728,30 @@ fn health_sync(s: ApiState, parts: axum::http::request::Parts) -> Response {
 async fn list(State(s): State<ApiState>, req: Request) -> Response {
     let (parts, _) = req.into_parts();
     blocking_response(s.inner.file_jobs.clone(), move || list_sync(s, parts)).await
+}
+
+/// 专用令牌健康检查：与其他 `/agent/v1` 接口共用同一鉴权与限流，只返回服务状态与各操作是否已授权，
+/// 不返回目录别名或路径。未授权请求一律得到 401。
+async fn agent_health(State(state): State<ApiState>, request: Request) -> Response {
+    agent_metadata(state, request, |access| {
+        let granted = |operation| {
+            access
+                .agent_roots(operation)
+                .is_some_and(|roots| !roots.is_empty())
+        };
+        Some(json!({
+            "ok": true,
+            "service": "PickleLink",
+            "version": env!("CARGO_PKG_VERSION"),
+            "api": "1",
+            "access": {
+                "search": granted(Operation::Search),
+                "read": granted(Operation::Read),
+                "write": granted(Operation::Write),
+            },
+        }))
+    })
+    .await
 }
 
 async fn agent_roots(State(state): State<ApiState>, request: Request) -> Response {
@@ -1880,7 +1905,7 @@ fn file_error(
         handle::Error::NotDirectory => (400, "not a directory".to_owned()),
         handle::Error::Io(error) if error.kind() == std::io::ErrorKind::PermissionDenied => {
             #[cfg(target_os = "macos")]
-            let message = "macOS denied access to this location; allow MuseLink in System Settings -> Privacy & Security (Files & Folders or Full Disk Access)".to_owned();
+            let message = "macOS denied access to this location; allow PickleLink in System Settings -> Privacy & Security (Files & Folders or Full Disk Access)".to_owned();
             #[cfg(not(target_os = "macos"))]
             let message = format!("operating system denied access: {error}");
             (403, message)
@@ -2310,6 +2335,18 @@ mod tests {
 
         let (code, _, _) = call(&e.app, "GET", "/api/health", auth, "").await;
         assert_eq!(code, 401);
+        let (code, _, _) = call(&e.app, "GET", "/agent/v1/health", None, "").await;
+        assert_eq!(code, 401);
+        let (code, _, _) = call(&e.app, "GET", "/agent/v1/health", Some(&e.token), "").await;
+        assert_eq!(code, 401);
+        let (code, health, _) = call(&e.app, "GET", "/agent/v1/health", auth, "").await;
+        assert_eq!(code, 200);
+        assert_eq!(health["ok"], true);
+        assert_eq!(health["service"], "PickleLink");
+        assert_eq!(
+            health["access"],
+            json!({"search":true,"read":true,"write":false})
+        );
         let (code, roots, _) = call(&e.app, "GET", "/agent/v1/roots", auth, "").await;
         assert_eq!(code, 200);
         assert_eq!(

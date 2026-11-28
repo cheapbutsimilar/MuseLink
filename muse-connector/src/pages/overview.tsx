@@ -23,12 +23,12 @@ export default function Overview({ bridge, confirm, guideVisible, guiding, onSta
   const [copied, setCopied] = useState(false);
   if (!s) return null;
   if (s.fresh_setup) return guiding ? null : <Card>
-    <CardHeader><CardTitle>{t("首次配置")}</CardTitle><CardDescription>{t("选择 Muse 的文件管理方式。")}</CardDescription></CardHeader>
+    <CardHeader><CardTitle>{t("首次配置")}</CardTitle><CardDescription>{t("选择 Pickle 的文件管理方式。")}</CardDescription></CardHeader>
     {!guideVisible ? <CardFooter><Button size="sm" onClick={onStartGuide}>{t("开始指引")}</Button></CardFooter> : null}
   </Card>;
   const accessCard = guiding ? null : <Card>
     <CardHeader><CardTitle>{t("本机文件授权已保存")}</CardTitle><CardDescription>
-      {s.agent_ready ? t("专用令牌已生成。在连接页查看 Muse 接入说明。") : t("在连接页生成专用令牌，继续接入 Muse 文件工具。")}
+      {s.agent_ready ? t("专用令牌已生成。在连接页查看 Pickle 接入说明。") : t("在连接页生成专用令牌，继续接入 Pickle 文件工具。")}
     </CardDescription></CardHeader>
     <CardFooter><Button size="sm" onClick={onOpenConnection}>{t("前往连接页")}</Button></CardFooter>
   </Card>;
@@ -42,7 +42,7 @@ export default function Overview({ bridge, confirm, guideVisible, guiding, onSta
     {!s.initialized ? accessCard : null}
     {legacy?.needs_takeover && !development && legacy.migration_phase !== "active" ? <Notice title={t("检测到旧计划任务")}>
       <p>{t("接管前会保存原状态，先停止看门狗，再切换文件服务。旧任务保留，可按快照恢复。")}</p>
-      <div className="flex flex-wrap gap-3"><Button size="sm" disabled={!!busy || !s.initialized} onClick={() => confirm({ title: t("接管旧文件服务？"), description: t("将保存当前任务状态，停用旧看门狗与文件服务，并由本程序接管。失败会尝试按快照恢复。"), action: t("确认接管"), execute: async () => (await run(t("正在接管旧服务"), "takeover_legacy", undefined, t("接管完成，仍需 Muse 实际读写验收"))).ok })}>{t("接管旧系统")}</Button></div>
+      <div className="flex flex-wrap gap-3"><Button size="sm" disabled={!!busy || !s.initialized} onClick={() => confirm({ title: t("接管旧文件服务？"), description: t("将保存当前任务状态，停用旧看门狗与文件服务，并由本程序接管。失败会尝试按快照恢复。"), action: t("确认接管"), execute: async () => (await run(t("正在接管旧服务"), "takeover_legacy", undefined, t("接管完成，仍需 Pickle 实际读写验收"))).ok })}>{t("接管旧系统")}</Button></div>
     </Notice> : null}
     <Card><CardHeader><CardTitle>{t("连接入口")}</CardTitle><CardDescription>{t(providerLabels[s.desktop.provider.kind])}</CardDescription></CardHeader>
       <CardContent className="flex flex-col gap-5">

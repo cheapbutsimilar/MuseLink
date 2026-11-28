@@ -68,16 +68,16 @@ export default function AgentConnection({
 
   const copyToken = async () => {
     setTokenCopyFailure(null);
-    const result = await bridge.run(t("正在复制专用令牌"), "copy_agent_token", undefined, t("令牌已复制，请粘贴到 Muse 安全卡片"), false);
+    const result = await bridge.run(t("正在复制专用令牌"), "copy_agent_token", undefined, t("令牌已复制，请粘贴到 Pickle 安全卡片"), false);
     if (!result.ok) setTokenCopyFailure({ version, message: result.error });
   };
 
   const description = !enabled
     ? !policy
-      ? t("在「文件权限」保存授权后，即可生成 Muse 专用令牌。")
+      ? t("在「文件权限」保存授权后，即可生成 Pickle 专用令牌。")
       : !hasPermission
-        ? t("保存至少一项访问权限后，即可生成 Muse 专用令牌。")
-        : t("授权已保存。生成专用令牌后，即可将接入说明发给 Muse。")
+        ? t("保存至少一项访问权限后，即可生成 Pickle 专用令牌。")
+        : t("授权已保存。生成专用令牌后，即可将接入说明发给 Pickle。")
     : !ready
       ? t("请检查「文件权限」中已保存的文件授权。")
       : development
@@ -87,14 +87,14 @@ export default function AgentConnection({
             ? t("在右上角开启连接。连接就绪后即可复制接入说明。")
             : t("请先安装并登录所选公网转发工具。")
           : deviceName.canCopy
-            ? t("先把接入说明发给 Muse。打开 Muse 的安全卡片后，再复制专用令牌进行粘贴。")
+            ? t("先把接入说明发给 Pickle。打开 Pickle 的安全卡片后，再复制专用令牌进行粘贴。")
             : t(deviceName.dirty ? "请先保存或取消设备名称的更改。" : "请先保存设备名称，再复制接入说明。");
 
   return (
     <Card id="muse-agent-connection" tabIndex={-1} className="focus-visible:outline focus-visible:outline-ring">
       <CardHeader>
         <div className="flex min-w-0 flex-wrap items-center gap-2">
-          <CardTitle>{t("Muse 接入说明")}</CardTitle>
+          <CardTitle>{t("Pickle 接入说明")}</CardTitle>
           <Badge variant="outline" role="status">
             {ready ? t("专用令牌已生成") : enabled ? t("当前授权不可用") : t("未生成专用令牌")}
           </Badge>
@@ -105,7 +105,7 @@ export default function AgentConnection({
         {!enabled ? (
           <div>
             <Button size="sm" disabled={busy || !canIssue} onClick={issueCredential}>
-              {t("生成 Muse 专用令牌")}
+              {t("生成 Pickle 专用令牌")}
             </Button>
           </div>
         ) : (
@@ -113,7 +113,7 @@ export default function AgentConnection({
             <div className="flex flex-wrap gap-2">
               <Button size="sm" disabled={busy || !instructions} onClick={() => void copy()}>
                 <Clipboard data-icon="inline-start" />
-                {t("复制 Muse 接入说明")}
+                {t("复制 Pickle 接入说明")}
               </Button>
               <Button size="sm" variant="outline" disabled={busy} onClick={() => void copyToken()}>
                 <Copy data-icon="inline-start" />
@@ -134,7 +134,7 @@ export default function AgentConnection({
             ) : null}
             {copyResult?.copied ? (
               <p className="text-caption text-muted-foreground" role="status">
-                {t("说明已复制，可以发给 Muse。")}
+                {t("说明已复制，可以发给 Pickle。")}
               </p>
             ) : copyResult ? (
               <div className="flex flex-col gap-2">

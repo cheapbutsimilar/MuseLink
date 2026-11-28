@@ -14,7 +14,7 @@ import { providerLabels, type BridgeModel, type Snapshot } from "@/lib/use-bridg
 import type { DeviceNameModel } from "@/lib/use-device-name";
 import { cn } from "@/lib/utils";
 
-const steps = ["选择文件管理方式", "准备公网连接", "接入 Muse", "确认首次试用"] as const;
+const steps = ["选择文件管理方式", "准备公网连接", "接入 Pickle", "确认首次试用"] as const;
 
 type GuideProps = {
   snapshot: Snapshot;
@@ -182,7 +182,7 @@ export default function SetupGuide({
   };
   const copyToken = async () => {
     setCredentialError(null);
-    const result = await bridge.run(t("正在复制专用令牌"), "copy_agent_token", undefined, t("令牌已复制，请粘贴到 Muse 安全卡片"), false);
+    const result = await bridge.run(t("正在复制专用令牌"), "copy_agent_token", undefined, t("令牌已复制，请粘贴到 Pickle 安全卡片"), false);
     if (!result.ok) setCredentialError({ scope, message: result.error });
   };
   const next = (read: boolean) => {
@@ -209,16 +209,16 @@ export default function SetupGuide({
   let content: ReactNode;
   let action: ReactNode;
   if (active === 0) {
-    content = <p>{t("选择文件夹或磁盘。Muse 可以在你保存的范围内搜索、读取和写入文件。")}</p>;
+    content = <p>{t("选择文件夹或磁盘。Pickle 可以在你保存的范围内搜索、读取和写入文件。")}</p>;
     action = accessReady ? <Button size="sm" onClick={() => showStep(1)}>{t("继续到公网连接")}<ArrowRight data-icon="inline-end" /></Button>
       : <Button size="sm" onClick={() => { onNavigate("roots", "setup-file-access"); onCollapse(); }}>{t("去设置文件权限")}<ArrowRight data-icon="inline-end" /></Button>;
   } else if (active === 1) {
     if (!agentReady) {
-      content = <p>{t("文件授权已保存。生成 Muse 专用令牌后，就可以准备连接。搜索索引在后台建立，你可以继续配置。")}</p>;
-      action = <Button size="sm" disabled={busy} onClick={issueToken}>{t("生成 Muse 专用令牌")}</Button>;
+      content = <p>{t("文件授权已保存。生成 Pickle 专用令牌后，就可以准备连接。搜索索引在后台建立，你可以继续配置。")}</p>;
+      action = <Button size="sm" disabled={busy} onClick={issueToken}>{t("生成 Pickle 专用令牌")}</Button>;
     } else if (development) {
       content = <p>{localReady
-        ? t("模拟连接已启动。本机阶段已完成，公网验证和 Muse 试用需在正式环境完成。")
+        ? t("模拟连接已启动。本机阶段已完成，公网验证和 Pickle 试用需在正式环境完成。")
         : t("此环境只启动本机模拟连接。公网验证将在正式环境完成。")}</p>;
       action = localReady ? <Button size="sm" onClick={collapse}>{t("收起引导")}</Button>
         : <Button size="sm" disabled={busy || waiting} onClick={() => void run("startConnection", "toggle_connection", { enable: true })}>
@@ -227,9 +227,9 @@ export default function SetupGuide({
     } else if (address) {
       content = <>
         <p className="break-all">{t("公网地址")} <span className="select-text text-foreground">{address}</span></p>
-        <p role="status">{publicReady ? t("Muse 专用令牌的公网验证已通过。") : status.agent_public_verified === false ? t("公网验证未通过，请重试。") : t("使用 Muse 专用令牌验证此公网入口。")}</p>
+        <p role="status">{publicReady ? t("Pickle 专用令牌的公网验证已通过。") : status.agent_public_verified === false ? t("公网验证未通过，请重试。") : t("使用 Pickle 专用令牌验证此公网入口。")}</p>
       </>;
-      action = publicReady ? <Button size="sm" onClick={() => showStep(handedOff ? 3 : 2)}>{t("继续到 Muse")}<ArrowRight data-icon="inline-end" /></Button>
+      action = publicReady ? <Button size="sm" onClick={() => showStep(handedOff ? 3 : 2)}>{t("继续到 Pickle")}<ArrowRight data-icon="inline-end" /></Button>
         : <Button size="sm" disabled={busy} onClick={onTestPublicConnection}>{status.agent_public_verified === false ? t("重试公网验证") : t("验证公网连接")}</Button>;
     } else {
       content = <>
@@ -263,7 +263,7 @@ export default function SetupGuide({
     const showCredentialActions = !!instructions && (!!copyState || handedOff);
     content = <>
       <DeviceNameField id="setup-device-name" deviceName={deviceName} />
-      <p>{t("把接入说明发给 Muse。打开 Muse 发来的安全卡片，再复制并粘贴专用令牌。")}</p>
+      <p>{t("把接入说明发给 Pickle。打开 Pickle 发来的安全卡片，再复制并粘贴专用令牌。")}</p>
       {aliasPicker}
       <div className="flex flex-wrap items-center gap-2 pt-0.5">
         <Button
@@ -281,10 +281,10 @@ export default function SetupGuide({
         </Button>
       </div>
       {copyState ? copyState.ok
-        ? <p role="status">{t("已复制，可以发给 Muse。")}</p>
+        ? <p role="status">{t("已复制，可以发给 Pickle。")}</p>
         : <div className="flex flex-col gap-2">
           <p role="status">{t("复制失败，请手动复制下方说明。")}</p>
-          <textarea ref={copyFallback} aria-label={t("给 Muse 的连接说明")} readOnly rows={3} value={instructions ?? ""}
+          <textarea ref={copyFallback} aria-label={t("给 Pickle 的连接说明")} readOnly rows={3} value={instructions ?? ""}
             className="w-full resize-none rounded-md border border-input bg-transparent p-2 text-caption text-foreground" />
         </div> : null}
     </>;
@@ -298,12 +298,12 @@ export default function SetupGuide({
       {handedOff ? t("查看试用") : t("已填写，继续")}
     </Button>;
   } else if (readConfirmed) {
-    content = <p role="status" className="text-foreground">{t("已在 Muse 完成首次试用。")}</p>;
+    content = <p role="status" className="text-foreground">{t("已在 Pickle 完成首次试用。")}</p>;
     action = <Button size="sm" onClick={collapse}>{t("收起引导")}</Button>;
   } else {
     content = <>
-      {deviceName.saved ? <p>{t("请在 Muse 中指定设备「{0}」。", deviceName.saved)}</p> : null}
-      <p>{trial.prepare} {trial.operation === "search" ? t("让 Muse 搜索该文件名，确认返回的路径。") : trial.operation === "read" ? t("让 Muse 读取文件，核对返回内容。") : t("让 Muse 列出各操作授权的目录。")}</p>
+      {deviceName.saved ? <p>{t("请在 Pickle 中指定设备「{0}」。", deviceName.saved)}</p> : null}
+      <p>{trial.prepare} {trial.operation === "search" ? t("让 Pickle 搜索该文件名，确认返回的路径。") : trial.operation === "read" ? t("让 Pickle 读取文件，核对返回内容。") : t("让 Pickle 列出各操作授权的目录。")}</p>
       <details>
         <summary className="cursor-pointer text-foreground">{t("试用遇到问题？")}</summary>
         <div className="mt-2 flex flex-col gap-2">

@@ -96,7 +96,7 @@ export default function ApprovalDialog({ bridge }: { bridge: BridgeModel }) {
           <div className="flex flex-wrap items-center gap-2">
             <ShieldAlert className="size-4 shrink-0" />
             <DialogTitle>
-              {highRisk ? t("允许执行高风险命令？") : t("允许 Muse 运行此命令？")}
+              {highRisk ? t("允许执行高风险命令？") : t("允许 Pickle 运行此命令？")}
             </DialogTitle>
             {approvals.length > 1 ? (
               <Badge variant="outline">1 / {approvals.length}</Badge>
@@ -156,7 +156,7 @@ export default function ApprovalDialog({ bridge }: { bridge: BridgeModel }) {
               <Separator />
               <div className="flex flex-col gap-1 text-caption">
                 <span className="text-muted-foreground">
-                  {t("来自 Muse 的说明（仅供参考）")}
+                  {t("来自 Pickle 的说明（仅供参考）")}
                 </span>
                 <p className="break-words text-foreground">{current.reason}</p>
               </div>

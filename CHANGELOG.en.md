@@ -2,9 +2,17 @@
 
 [简体中文](CHANGELOG.md) · [English](CHANGELOG.en.md) · [Back to README](README.en.md)
 
-This changelog tracks feature updates, security hardening, and bug fixes for MuseLink, kept in sync with repository pushes and releases.
+This changelog tracks feature updates, security hardening, and bug fixes for PickleLink (a fork of [Aenvo/MuseLink](https://github.com/Aenvo/MuseLink); entries up to v0.3.1 are upstream MuseLink history), kept in sync with repository pushes and releases.
 
 ## [Unreleased]
+
+### PickleLink fork
+- **Rebranded for Pickle**: The app, window title, tray, installer names, and all UI copy now read PickleLink / Pickle. Internal names (crate and package `muse-connector`, app identifier, data folders, `MUSE_CONNECTOR_*` variables) are unchanged for compatibility with upstream MuseLink.
+- **Korean UI**: Added a full Korean (`ko`) translation for the interface, tray menu, window title, and native dialogs. Korean is now the default language when none has been saved; English, Simplified Chinese, and Japanese remain available under **Settings → General**. The in-app changelog falls back to English for Korean.
+- **Pickle connection instructions**: **Copy connection instructions** on the Connection page now copies a snippet written for the Pickle chat: device name, tunnel HTTPS URL, a `<PICKLELINK_TOKEN>` placeholder with token-handling rules (the token itself is never included), an endpoint summary, and ready-to-run `curl` / Python examples. The rename instructions were rewritten the same way.
+- **New `GET /agent/v1/health` endpoint**: Authenticated with the dedicated token like every other `/agent/v1` route; returns `ok`, `service`, `version`, and whether search, read, and write are granted, without exposing aliases or paths.
+- **Update source and links**: Update checks, release links, and the synced changelog now point at this fork's repository instead of upstream, so a PickleLink build is never replaced by an upstream MuseLink release. The bundled Minisign public key is still upstream's; in-app update installation stays unavailable until the fork publishes releases signed with its own key.
+- **Docs**: `README.md` is now the Korean main document, with `README.en.md`, `README.zh-CN.md`, and `README.ja.md` updated for PickleLink and crediting the original MIT-licensed project.
 
 ### Security & Stability
 - **Expanded default read protection**: `.npmrc` and `.pypirc` are promoted from write-only protection to full protection (read / search / write). Added default protection for `.docker`, `.kube`, `.azure`, gcloud credential directories, and per-platform browser credential stores (Windows: Chrome / Edge `User Data` and Firefox `Profiles`; macOS: Chrome / Edge / Firefox under Application Support alongside existing `~/Library/Keychains` protection; Linux: `google-chrome` / `chromium` / `microsoft-edge` and `.mozilla/firefox`), so tokens and login data cannot be read even under disk-wide or home-folder grants.

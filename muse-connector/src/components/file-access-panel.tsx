@@ -170,8 +170,8 @@ function AccessEditor({ bridge, saved, initialRoots, platform, guided, onSaved }
       </div>
       <fieldset disabled={busy} className="m-0 flex min-w-0 flex-col gap-5 border-0 p-0">
         <div className="flex min-w-0 flex-col gap-3.5">
-          <p className="text-sm font-medium text-foreground">{t("选择 Muse 的文件管理方式")}</p>
-          <div className="grid min-w-0 gap-2" data-slot="radio-group" role="radiogroup" aria-label={t("选择 Muse 的文件管理方式")}>
+          <p className="text-sm font-medium text-foreground">{t("选择 Pickle 的文件管理方式")}</p>
+          <div className="grid min-w-0 gap-2" data-slot="radio-group" role="radiogroup" aria-label={t("选择 Pickle 的文件管理方式")}>
             {modes.map(({ key, label }) => (
               <label key={key} className="flex min-w-0 cursor-pointer items-center gap-2.5 rounded-md border px-3 py-2.5 text-sm text-foreground transition-[border-color,background-color] hover:border-ring/70 has-checked:border-foreground/50 has-checked:bg-accent/50 has-disabled:cursor-not-allowed">
                 <input
@@ -200,14 +200,14 @@ function AccessEditor({ bridge, saved, initialRoots, platform, guided, onSaved }
                 : canEnableAll && !enableAllOperations
                   ? t("调整范围时会保留当前的搜索、读取和写入权限。")
                   : mode === "full"
-                    ? t("Muse 可搜索、读取和写入所选磁盘中当前系统账户可访问的文件。")
-                    : t("Muse 可搜索、读取和写入所选文件夹及其子文件夹。")}
+                    ? t("Pickle 可搜索、读取和写入所选磁盘中当前系统账户可访问的文件。")
+                    : t("Pickle 可搜索、读取和写入所选文件夹及其子文件夹。")}
           </p>
           {showDisks ? <DiskPicker selected={disks} disabled={busy} onChange={selection => { setDisks(selection); setError(null); }} /> : null}
           {showDisks && platform === "macos" ? (
             <div className="flex flex-col gap-2">
               <p className="text-caption text-muted-foreground">
-                {t("在 macOS 上访问桌面、文稿或下载等目录时，请在系统弹窗中允许访问，或在「系统设置 → 隐私与安全性」为 MuseLink 开启对应权限或「完全磁盘访问权限」。")}
+                {t("在 macOS 上访问桌面、文稿或下载等目录时，请在系统弹窗中允许访问，或在「系统设置 → 隐私与安全性」为 PickleLink 开启对应权限或「完全磁盘访问权限」。")}
               </p>
               <Button
                 type="button"

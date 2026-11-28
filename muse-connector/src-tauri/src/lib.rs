@@ -1,4 +1,4 @@
-//! Muse 连接器桌面壳：所有生命周期操作委托给同一服务监督层。
+//! Pickle 连接器桌面壳：所有生命周期操作委托给同一服务监督层。
 pub mod capabilities;
 mod clipboard;
 pub mod core;
@@ -133,7 +133,7 @@ fn open_agent_token(
 ) -> Result<(), String> {
     app.opener()
         .reveal_item_in_dir(state.agent_token_path()?)
-        .map_err(|_| "无法找到本机 Muse 文件工具令牌".into())
+        .map_err(|_| "无法找到本机 Pickle 文件工具令牌".into())
 }
 #[tauri::command]
 fn copy_agent_token(
@@ -251,9 +251,10 @@ async fn pick_directory(
     let language = state.desktop_state().language;
     tauri::async_runtime::spawn_blocking(move || {
         let mut dialog = app.dialog().file().set_title(language.text(
-            "选择允许 Muse 访问的目录",
-            "Choose a folder Muse can access",
-            "Muse がアクセスできるフォルダーを選択",
+            "选择允许 Pickle 访问的目录",
+            "Choose a folder Pickle can access",
+            "Pickle がアクセスできるフォルダーを選択",
+            "피클이 접근할 수 있는 폴더 선택",
         ));
         if profile.onboarding_qa {
             dialog = dialog.set_directory(profile.home.join("files"));
@@ -359,7 +360,12 @@ async fn export_logs(
         let picked = app
             .dialog()
             .file()
-            .set_title(language.text("导出日志", "Export logs", "ログをエクスポート"))
+            .set_title(language.text(
+                "导出日志",
+                "Export logs",
+                "ログをエクスポート",
+                "로그 내보내기",
+            ))
             .set_file_name(&file_name)
             .add_filter(filter_name, &[ext])
             .blocking_save_file();
@@ -430,7 +436,7 @@ async fn takeover_legacy(state: tauri::State<'_, Services>) -> Result<(), String
     legacy::mark_active(&state.profile)?;
     state
         .logs
-        .runtime_entry("info", "旧系统已接管，等待 Muse 实际读写验收");
+        .runtime_entry("info", "旧系统已接管，等待 Pickle 实际读写验收");
     Ok(())
 }
 #[tauri::command]
@@ -618,7 +624,7 @@ async fn test_public_connection(
             .mark_agent_public_result(&status, &token, &policy, result.is_ok())
             .await?;
         return result
-            .map(|()| json!({"message":"Muse 专用令牌的公网验证通过"}))
+            .map(|()| json!({"message":"Pickle 专用令牌的公网验证通过"}))
             .map_err(str::to_owned);
     }
     match result {
@@ -626,9 +632,9 @@ async fn test_public_connection(
             state.mark_public_result(
                 &status,
                 true,
-                "公网健康接口已验证；仍需 Muse 来源端读写验收",
+                "公网健康接口已验证；仍需 Pickle 来源端读写验收",
             )?;
-            Ok(json!({"message":"公网健康接口验证通过，尚未代替 Muse 读写验收"}))
+            Ok(json!({"message":"公网健康接口验证通过，尚未代替 Pickle 读写验收"}))
         }
         Err(e) => {
             state.mark_public_result(&status, false, e)?;

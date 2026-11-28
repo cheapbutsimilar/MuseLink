@@ -100,13 +100,13 @@ jobs:
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         run: |
           $version = "${{ steps.meta.outputs.version }}"
-          $work = Join-Path $env:RUNNER_TEMP "muselink-win-$version"
-          $portableDir = Join-Path $work "MuseLink-$version-windows-x64-portable"
+          $work = Join-Path $env:RUNNER_TEMP "picklelink-win-$version"
+          $portableDir = Join-Path $work "PickleLink-$version-windows-x64-portable"
           $outDir = Join-Path $work "out"
           $null = New-Item -ItemType Directory -Force -Path $outDir
-          $installer = Join-Path $outDir "MuseLink-$version-windows-x64-setup.exe"
+          $installer = Join-Path $outDir "PickleLink-$version-windows-x64-setup.exe"
           $sig = "$installer.sig"
-          $zip = Join-Path $outDir "MuseLink-$version-windows-x64-portable.zip"
+          $zip = Join-Path $outDir "PickleLink-$version-windows-x64-portable.zip"
           & ./muse-connector/scripts/package-portable.ps1 `
             -ConnectorExe "muse-connector/src-tauri/target/release/muse-connector.exe" `
             -Destination $portableDir `
@@ -206,7 +206,7 @@ jobs:
         run: |
           set -euo pipefail
           version="${{ steps.meta.outputs.version }}"
-          out_dir="${RUNNER_TEMP}/muselink-linux-${version}"
+          out_dir="${RUNNER_TEMP}/picklelink-linux-${version}"
           mkdir -p "$out_dir"
           appimage=$(find muse-connector/src-tauri/target/release/bundle/appimage -maxdepth 1 -type f -name '*.AppImage' | head -n 1)
           deb=$(find muse-connector/src-tauri/target/release/bundle/deb -maxdepth 1 -type f -name '*.deb' | head -n 1)
@@ -218,9 +218,9 @@ jobs:
             echo "Missing Linux .deb package." >&2
             exit 1
           fi
-          cp "$appimage" "${out_dir}/MuseLink-${version}-linux-x64.AppImage"
-          cp "${appimage}.sig" "${out_dir}/MuseLink-${version}-linux-x64.AppImage.sig"
-          cp "$deb" "${out_dir}/MuseLink-${version}-linux-x64.deb"
+          cp "$appimage" "${out_dir}/PickleLink-${version}-linux-x64.AppImage"
+          cp "${appimage}.sig" "${out_dir}/PickleLink-${version}-linux-x64.AppImage.sig"
+          cp "$deb" "${out_dir}/PickleLink-${version}-linux-x64.deb"
           echo "out_dir=${out_dir}" >> "$GITHUB_OUTPUT"
           ls -lh "$out_dir"
 
@@ -293,8 +293,8 @@ jobs:
         run: |
           set -euo pipefail
           version="${{ steps.meta.outputs.version }}"
-          out_dir="${RUNNER_TEMP}/muselink-macos-${version}"
-          dmg_stage="${RUNNER_TEMP}/muselink-macos-dmg-stage-${version}"
+          out_dir="${RUNNER_TEMP}/picklelink-macos-${version}"
+          dmg_stage="${RUNNER_TEMP}/picklelink-macos-dmg-stage-${version}"
           rm -rf "$out_dir" "$dmg_stage"
           mkdir -p "$out_dir" "$dmg_stage"
           app_bundle=$(find muse-connector/src-tauri/target/universal-apple-darwin/release/bundle/macos -maxdepth 1 -type d -name '*.app' | head -n 1)
@@ -302,12 +302,12 @@ jobs:
             echo "Missing macOS .app bundle." >&2
             exit 1
           fi
-          ditto "$app_bundle" "${dmg_stage}/MuseLink.app"
-          codesign --force --deep --sign - "${dmg_stage}/MuseLink.app"
-          ditto -c -k --sequesterRsrc --keepParent "${dmg_stage}/MuseLink.app" "${out_dir}/MuseLink-${version}-macos-universal.app.zip"
+          ditto "$app_bundle" "${dmg_stage}/PickleLink.app"
+          codesign --force --deep --sign - "${dmg_stage}/PickleLink.app"
+          ditto -c -k --sequesterRsrc --keepParent "${dmg_stage}/PickleLink.app" "${out_dir}/PickleLink-${version}-macos-universal.app.zip"
           ln -s /Applications "${dmg_stage}/Applications"
           cp LICENSE THIRD_PARTY_NOTICES.md "$dmg_stage/"
-          hdiutil create -volname "MuseLink ${version}" -srcfolder "$dmg_stage" -ov -format UDZO "${out_dir}/MuseLink-${version}-macos-universal.dmg"
+          hdiutil create -volname "PickleLink ${version}" -srcfolder "$dmg_stage" -ov -format UDZO "${out_dir}/PickleLink-${version}-macos-universal.dmg"
           echo "out_dir=${out_dir}" >> "$GITHUB_OUTPUT"
           ls -lh "$out_dir"
 
@@ -356,14 +356,14 @@ jobs:
           $assetsDir = Join-Path $env:RUNNER_TEMP "release-final-$version"
           & ./muse-connector/scripts/generate-updater-manifest.ps1 `
             -Tag $tag `
-            -InstallerPath (Join-Path $winDir "MuseLink-$version-windows-x64-setup.exe") `
-            -SignaturePath (Join-Path $winDir "MuseLink-$version-windows-x64-setup.exe.sig") `
-            -PortableZipPath (Join-Path $winDir "MuseLink-$version-windows-x64-portable.zip") `
-            -LinuxAppImagePath (Join-Path $linuxDir "MuseLink-$version-linux-x64.AppImage") `
-            -LinuxSignaturePath (Join-Path $linuxDir "MuseLink-$version-linux-x64.AppImage.sig") `
-            -LinuxDebPath (Join-Path $linuxDir "MuseLink-$version-linux-x64.deb") `
-            -MacosDmgPath (Join-Path $macosDir "MuseLink-$version-macos-universal.dmg") `
-            -MacosZipPath (Join-Path $macosDir "MuseLink-$version-macos-universal.app.zip") `
+            -InstallerPath (Join-Path $winDir "PickleLink-$version-windows-x64-setup.exe") `
+            -SignaturePath (Join-Path $winDir "PickleLink-$version-windows-x64-setup.exe.sig") `
+            -PortableZipPath (Join-Path $winDir "PickleLink-$version-windows-x64-portable.zip") `
+            -LinuxAppImagePath (Join-Path $linuxDir "PickleLink-$version-linux-x64.AppImage") `
+            -LinuxSignaturePath (Join-Path $linuxDir "PickleLink-$version-linux-x64.AppImage.sig") `
+            -LinuxDebPath (Join-Path $linuxDir "PickleLink-$version-linux-x64.deb") `
+            -MacosDmgPath (Join-Path $macosDir "PickleLink-$version-macos-universal.dmg") `
+            -MacosZipPath (Join-Path $macosDir "PickleLink-$version-macos-universal.app.zip") `
             -OutputDirectory $assetsDir
           Get-ChildItem -LiteralPath $assetsDir -File | ForEach-Object {
             Write-Host ("- {0} ({1} bytes)" -f $_.Name, $_.Length)
@@ -378,7 +378,7 @@ jobs:
           $version = "${{ needs.build-windows.outputs.version }}"
           $assetsDir = Join-Path $env:RUNNER_TEMP "release-final-$version"
           $assets = Get-ChildItem -LiteralPath $assetsDir -File | ForEach-Object { $_.FullName }
-          gh release create $tag --draft --title "MuseLink $tag" --generate-notes @assets
+          gh release create $tag --draft --title "PickleLink $tag" --generate-notes @assets
           if ($LASTEXITCODE -ne 0) {
             throw "gh release create failed with exit code $LASTEXITCODE."
           }

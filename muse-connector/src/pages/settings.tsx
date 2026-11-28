@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { isTauri } from "@tauri-apps/api/core";
-import { useLanguage } from "@/lib/i18n";
+import { defaultLanguage, useLanguage } from "@/lib/i18n";
 import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Field, FieldGroup, FieldLabel, FieldContent, FieldDescription } from "@/components/ui/field";
@@ -62,7 +62,7 @@ export default function Settings({
             <Field orientation="horizontal">
               <FieldLabel htmlFor="display-language">{t("界面语言")}</FieldLabel>
               <Select
-                value={s.desktop.language ?? "zh-CN"}
+                value={s.desktop.language ?? defaultLanguage}
                 disabled={!!busy}
                 onValueChange={(language: Language) => void run(t("正在切换界面语言"), "set_language", { language })}
               >
@@ -70,6 +70,7 @@ export default function Settings({
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
+                  <SelectItem value="ko"><span lang="ko">한국어</span></SelectItem>
                   <SelectItem value="zh-CN"><span lang="zh-CN">简体中文</span></SelectItem>
                   <SelectItem value="en"><span lang="en">English</span></SelectItem>
                   <SelectItem value="ja"><span lang="ja">日本語</span></SelectItem>
@@ -84,7 +85,7 @@ export default function Settings({
                     ? t("开发模式不修改正式自启项。")
                     : s.autostart === null
                       ? t("无法读取系统注册状态，请稍后重试。")
-                      : t("开启后 Muse连接器 会在你登录电脑后自动启动")}
+                      : t("开启后 Pickle连接器 会在你登录电脑后自动启动")}
                 </FieldDescription>
               </FieldContent>
               <Switch
@@ -97,7 +98,7 @@ export default function Settings({
             <Field orientation="horizontal">
               <FieldContent>
                 <FieldLabel htmlFor="close-to-tray">{t("关闭时最小化到托盘")}</FieldLabel>
-                <FieldDescription>{t("关闭 Muse连接器 时自动最小化到托盘，不会退出。")}</FieldDescription>
+                <FieldDescription>{t("关闭 Pickle连接器 时自动最小化到托盘，不会退出。")}</FieldDescription>
               </FieldContent>
               <Switch
                 id="close-to-tray"
@@ -162,7 +163,7 @@ export default function Settings({
                   disabled={!!busy}
                   onClick={() => confirm({
                     title: t("清除本机索引？"),
-                    description: t("将清除连接器的搜索索引。下次使用 Muse 搜索前，需要手动重新建立索引。"),
+                    description: t("将清除连接器的搜索索引。下次使用 Pickle 搜索前，需要手动重新建立索引。"),
                     action: t("清除索引"),
                     execute: async () => (await run(t("正在清除本机索引"), "clear_search_index", undefined, t("本机索引已清除"))).ok,
                   })}
@@ -212,7 +213,7 @@ export default function Settings({
             <div className="flex min-w-0 flex-col gap-1">
               <p className="text-sm font-medium text-foreground">{t("本机令牌")}</p>
               <p className="text-caption text-muted-foreground">
-                {s.agent_enabled ? t("用于和 Muse 连接的专属密钥") : t("用于和 Muse 连接的专属密钥（尚未生成）")}
+                {s.agent_enabled ? t("用于和 Pickle 连接的专属密钥") : t("用于和 Pickle 连接的专属密钥（尚未生成）")}
               </p>
             </div>
             <div className="flex shrink-0 flex-wrap items-center gap-2">
@@ -222,10 +223,10 @@ export default function Settings({
                 className="text-status-error hover:text-status-error"
                 disabled={!!busy || !s.agent_enabled}
                 onClick={() => confirm({
-                  title: t("撤销 Muse 专用令牌？"),
-                  description: t("现有 Muse 文件工具的令牌会立即失效。文件权限及旧版 File Bridge 连接仍可单独管理。"),
+                  title: t("撤销 Pickle 专用令牌？"),
+                  description: t("现有 Pickle 文件工具的令牌会立即失效。文件权限及旧版 File Bridge 连接仍可单独管理。"),
                   action: t("撤销令牌"),
-                  execute: async () => (await run(t("正在撤销 Muse 专用令牌"), "set_agent_access", { enabled: false }, t("Muse 专用令牌已撤销"))).ok,
+                  execute: async () => (await run(t("正在撤销 Pickle 专用令牌"), "set_agent_access", { enabled: false }, t("Pickle 专用令牌已撤销"))).ok,
                 })}
               >
                 {t("撤销令牌")}
@@ -235,10 +236,10 @@ export default function Settings({
                 size="sm"
                 disabled={!!busy || !canRotateToken}
                 onClick={() => confirm({
-                  title: t("轮换 Muse 专用令牌？"),
-                  description: t("当前 Muse 专用令牌会立刻失效。轮换后请更新 Muse 安全卡片中的令牌。"),
+                  title: t("轮换 Pickle 专用令牌？"),
+                  description: t("当前 Pickle 专用令牌会立刻失效。轮换后请更新 Pickle 安全卡片中的令牌。"),
                   action: t("轮换令牌"),
-                  execute: async () => (await run(t("正在轮换 Muse 专用令牌"), "set_agent_access", { enabled: true }, t("Muse 专用令牌已轮换"))).ok,
+                  execute: async () => (await run(t("正在轮换 Pickle 专用令牌"), "set_agent_access", { enabled: true }, t("Pickle 专用令牌已轮换"))).ok,
                 })}
               >
                 {t("轮换令牌")}

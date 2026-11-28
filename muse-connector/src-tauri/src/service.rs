@@ -302,21 +302,21 @@ impl ServiceController {
                     api.audit().protect_secret(secret);
                     logs.protect_secret(secret);
                 })?;
-                logs.runtime_entry("info", "Muse 文件工具凭证已发放，请在安全卡片中填写");
+                logs.runtime_entry("info", "Pickle 文件工具凭证已发放，请在安全卡片中填写");
             } else {
                 access.revoke_agent_token()?;
-                logs.runtime_entry("info", "Muse 文件工具凭证已撤销");
+                logs.runtime_entry("info", "Pickle 文件工具凭证已撤销");
             }
             Ok::<(), String>(())
         })
         .await
-        .map_err(|_| "Muse 文件工具凭证更新未完成".to_string())??;
-        self.exec.abort_all("Muse 专用令牌已变更");
+        .map_err(|_| "Pickle 文件工具凭证更新未完成".to_string())??;
+        self.exec.abort_all("Pickle 专用令牌已变更");
         self.reset_agent_public_result();
         if !enabled && !self.connection_configured() && self.desktop_state().desired_enabled {
-            self.toggle(false)
-                .await
-                .map_err(|error| format!("Muse 文件工具凭证已撤销，暂停连接时遇到问题：{error}"))?;
+            self.toggle(false).await.map_err(|error| {
+                format!("Pickle 文件工具凭证已撤销，暂停连接时遇到问题：{error}")
+            })?;
         }
         Ok(())
     }
@@ -325,14 +325,14 @@ impl ServiceController {
         if self.access.agent_enabled() {
             Ok(self.access.agent_token_path())
         } else {
-            Err("请先启用 Muse 文件工具".into())
+            Err("请先启用 Pickle 文件工具".into())
         }
     }
 
     pub(crate) fn current_agent_token(&self) -> Result<String, String> {
         self.access
             .agent_token()
-            .ok_or_else(|| "请先生成 Muse 专用令牌".into())
+            .ok_or_else(|| "请先生成 Pickle 专用令牌".into())
     }
 
     pub async fn agent_probe_context(&self) -> Result<(String, AccessPolicy), String> {
@@ -341,7 +341,7 @@ impl ServiceController {
             .access
             .policy()
             .filter(|_| self.access.agent_ready())
-            .ok_or("请先保存文件授权并生成 Muse 专用令牌")?;
+            .ok_or("请先保存文件授权并生成 Pickle 专用令牌")?;
         Ok((self.current_agent_token()?, policy))
     }
 
@@ -638,7 +638,7 @@ impl ServiceController {
     async fn start_locked(&self, runtime: &mut Runtime) -> Result<(), String> {
         runtime.generation = runtime.generation.wrapping_add(1);
         if !self.connection_configured() {
-            return Err("请先保存文件授权并启用 Muse 文件工具".into());
+            return Err("请先保存文件授权并启用 Pickle 文件工具".into());
         }
         if runtime.api_task.as_ref().is_some_and(|t| t.is_finished()) {
             runtime.api_task.take();
@@ -2470,7 +2470,7 @@ mod tests {
             roots_t0.elapsed()
         );
 
-        // 撤销 Muse 专用令牌：会清空待审批并唤醒长轮询，唤醒后凭证复核返回 401
+        // 撤销 Pickle 专用令牌：会清空待审批并唤醒长轮询，唤醒后凭证复核返回 401
         controller.set_agent_access(false).await.unwrap();
         for waiter in waiters {
             let code = tokio::time::timeout(Duration::from_secs(3), waiter)

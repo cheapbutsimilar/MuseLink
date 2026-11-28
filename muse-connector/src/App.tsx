@@ -17,7 +17,7 @@ import ChangelogDialog from "@/components/changelog-dialog";
 import UpdateNotice from "@/components/update-notice";
 import { useBridge, type BridgeModel } from "@/lib/use-bridge";
 import { useUpdater } from "@/lib/use-updater";
-import { LanguageProvider } from "@/lib/i18n";
+import { LanguageProvider, defaultLanguage } from "@/lib/i18n";
 import { connectionPresentation } from "@/lib/connection-presentation";
 import { providerToolAvailable, readSetupVerification, setupStorageKey } from "@/lib/setup-progress";
 import { hasFileGrant } from "@/lib/agent-setup";
@@ -43,7 +43,7 @@ function shouldResumeGuide(key: string, useLegacy: boolean) {
 
 export default function App() {
   const bridge = useBridge();
-  return <LanguageProvider language={bridge.snapshot?.desktop.language ?? "zh-CN"}>
+  return <LanguageProvider language={bridge.snapshot?.desktop.language ?? defaultLanguage}>
     <AppContent bridge={bridge} />
   </LanguageProvider>;
 }
@@ -89,12 +89,12 @@ function AppContent({ bridge }: { bridge: BridgeModel }) {
     toast(t("本机已改名为「{0}」", name), {
       id: "device-name-update",
       position: guiding ? "top-left" : "bottom-right",
-      description: t("请在 Muse 中更新这台设备的名称。"),
+      description: t("请在 Pickle 中更新这台设备的名称。"),
       action: {
         label: t(copy ? "复制改名说明" : "查看改名状态"),
         onClick: () => {
           if (copy) void copy().then(ok => {
-            if (ok) toast.success(t("改名说明已复制，请粘贴给 Muse。"));
+            if (ok) toast.success(t("改名说明已复制，请粘贴给 Pickle。"));
             else navigate("connection", "connection-device-name");
           });
           else navigate("connection", "connection-device-name");
@@ -160,7 +160,7 @@ function AppContent({ bridge }: { bridge: BridgeModel }) {
     confirm({
       title: t("测试此公网入口？"),
       description: agent
-        ? t("将使用 Muse 专用令牌检查 {0} 的文件权限接口。通过后即可接入 Muse。", address)
+        ? t("将使用 Pickle 专用令牌检查 {0} 的文件权限接口。通过后即可接入 Pickle。", address)
         : t("将使用文件令牌检查 {0} 的 File Bridge 健康接口。", address),
       action: t("测试公网健康"),
       execute: async () => (await bridge.run(t("正在测试公网"), "test_public_connection", { agent }, t("公网健康接口已验证"))).ok,
@@ -201,7 +201,7 @@ function AppContent({ bridge }: { bridge: BridgeModel }) {
   return <TooltipProvider><main className="flex h-dvh flex-col" style={{ "--setup-guide-space": `${guideSpace}px` } as CSSProperties}>
     <header className="app-shell app-header flex shrink-0 items-center justify-between gap-3">
       <div className="flex min-w-0 flex-col gap-2">
-        <div className="flex flex-wrap items-center gap-3"><h1 className="text-xl leading-7 font-semibold">{t("Muse连接器")}</h1>{s ? <Badge variant="outline">{s.profile === "development" ? t("开发隔离") : `v${s.version}`}</Badge> : null}</div>
+        <div className="flex flex-wrap items-center gap-3"><h1 className="text-xl leading-7 font-semibold">{t("Pickle连接器")}</h1>{s ? <Badge variant="outline">{s.profile === "development" ? t("开发隔离") : `v${s.version}`}</Badge> : null}</div>
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1" role="status" aria-atomic="true"><StatusBadge tone={presentation.tone} pending={presentation.pending}>{presentation.label}</StatusBadge>{connectionDirty ? <span className="text-caption text-muted-foreground">{t("连接草稿未应用")}</span> : null}</div>
       </div>
       {showConnectionControl ? <Button disabled={!s || transitional || (paused && (!!s.setup_error || !!busy || (s.profile === "production" && !providerToolAvailable(s))))} onClick={() => void bridge.run(paused ? "startConnection" : "pauseConnection", "toggle_connection", { enable: paused }, paused ? undefined : t("本应用连接已暂停"))}>
@@ -214,7 +214,7 @@ function AppContent({ bridge }: { bridge: BridgeModel }) {
         <div className="app-shell app-page flex flex-col gap-4">
           {error && !confirmation && !(needsAttention && error === s?.status.note) ? <Notice title={t("操作未完成")} error><p>{diagnostic(error)}</p><Button variant="ghost" size="sm" onClick={() => bridge.setError(null)}><X data-icon="inline-start" />{t("收起提示")}</Button></Notice> : null}
           {s?.setup_error && !s.fresh_setup ? <Notice title={t("配置需要修复")} tone="warning">{diagnostic(s.setup_error)}</Notice> : null}
-          {needsAttention && !guiding ? <Notice title={s.status.health === "Conflict" ? t("本地端口冲突") : t("连接需要处理")} tone={presentation.tone === "error" ? "error" : "warning"}>{s.agent_ready && s.status.agent_public_verified === false && s.status.health === "Up" ? t("Muse 专用令牌的公网验证未通过，请重试。") : diagnostic(s.status.note)}</Notice> : null}
+          {needsAttention && !guiding ? <Notice title={s.status.health === "Conflict" ? t("本地端口冲突") : t("连接需要处理")} tone={presentation.tone === "error" ? "error" : "warning"}>{s.agent_ready && s.status.agent_public_verified === false && s.status.health === "Up" ? t("Pickle 专用令牌的公网验证未通过，请重试。") : diagnostic(s.status.note)}</Notice> : null}
           {s?.log_errors?.length ? <Notice title={t("日志未能完整保存")} error>{s.log_errors.map(diagnostic).join(" · ")}</Notice> : null}
           {s ? <>
             <TabsContent value="overview"><Overview bridge={bridge} confirm={confirm} guideVisible={guideVisible} guiding={guiding} onStartGuide={expandGuide} onOpenConnection={() => navigate("connection", "muse-agent-connection")} onTestPublicConnection={() => testPublicConnection()} /></TabsContent>

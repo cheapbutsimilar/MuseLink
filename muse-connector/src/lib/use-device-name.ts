@@ -57,7 +57,7 @@ export function useDeviceName(bridge: BridgeModel, updateMuse: boolean, onSaved:
 
   const confirmUpdate = async () => {
     if (!pending || disabled) return;
-    await bridge.run(t("正在确认 Muse 改名"), "confirm_device_name", { id: pending.id }, t("Muse 改名已确认"));
+    await bridge.run(t("正在确认 Pickle 改名"), "confirm_device_name", { id: pending.id }, t("Pickle 改名已确认"));
   };
 
   return { saved, value, dirty, disabled, canSave, canCopy: !!saved && !dirty, save, update, pending,
