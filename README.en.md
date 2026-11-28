@@ -48,7 +48,7 @@ The setup guide in the lower-right corner walks you through granting file access
   </tr>
 </table>
 
-These screenshots were taken from upstream MuseLink before the rebrand, so they still show the MuseLink name and the older gray theme. PickleLink now uses the official Pickle icon and a dark theme with a Pickle green accent, with a connection status badge, language switcher, and settings button in the header; the tabs and page layout are the same. Folders, the address, and file activity are sample data.
+These screenshots come from PickleLink itself running in English, with the official Pickle icon and a dark theme using the Pickle green accent, plus a connection status badge, language switcher, and settings button in the header. Folder paths, the address, and file activity are sample data. The Korean, Japanese, and Chinese UI screenshots are in each language's README.
 
 ## Features
 
