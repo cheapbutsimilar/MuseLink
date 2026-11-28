@@ -343,7 +343,7 @@ async fn export_logs(
         .take(96)
         .collect();
     let file_name = if clean_name.is_empty() {
-        format!("muselink-logs.{ext}")
+        format!("picklelink-logs.{ext}")
     } else if clean_name
         .to_ascii_lowercase()
         .ends_with(&format!(".{ext}"))

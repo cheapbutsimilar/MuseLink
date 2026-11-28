@@ -8,7 +8,7 @@ export function StatusBadge({ tone = "neutral", pending = false, children, class
   tone?: StatusTone; pending?: boolean; children: React.ReactNode; className?: string;
 }) {
   return <Badge variant="status" data-tone={tone} className={cn("status-badge", className)}>
-    {pending ? <Spinner data-icon="inline-start" role="presentation" aria-hidden="true" /> : <span aria-hidden="true" className="size-1.5 shrink-0 rounded-full bg-current" />}
+    {pending ? <Spinner data-icon="inline-start" role="presentation" aria-hidden="true" /> : <span aria-hidden="true" className="status-dot" />}
     {children}
   </Badge>;
 }

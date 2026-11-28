@@ -116,7 +116,7 @@ export default function Connection({
                   aria-label={t("改名说明")}
                   readOnly
                   rows={4}
-                  className="w-full rounded-md border border-input bg-transparent p-2 text-caption"
+                  className="w-full rounded-md border border-input bg-surface-field p-2 text-caption"
                   value={deviceName.manualCopy}
                   onFocus={event => event.currentTarget.select()}
                 />

@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="assets/muselink-logo.png" alt="PickleLink 앱 아이콘" width="128">
+  <img src="assets/picklelink-icon.png" alt="PickleLink 앱 아이콘" width="128">
 </p>
 
 <h1 align="center">PickleLink · 피클 PC 커넥터</h1>
@@ -10,7 +10,7 @@
 
 <p align="center">
   <a href="README.md">한국어</a> · <a href="README.en.md">English</a> · <a href="README.zh-CN.md">简体中文</a> · <a href="README.ja.md">日本語</a> ·
-  <a href="https://github.com/cheapbutsimilar/MuseLink/releases/latest">최신 버전 다운로드</a> ·
+  <a href="https://github.com/cheapbutsimilar/PickleLink/releases/latest">최신 버전 다운로드</a> ·
   <a href="#빠른-시작">빠른 시작</a> · <a href="#소스에서-빌드">소스 빌드</a> ·
   <a href="CHANGELOG.en.md">업데이트 내역</a>
 </p>
@@ -48,7 +48,7 @@
   </tr>
 </table>
 
-스크린샷은 이름을 바꾸기 전의 원본 MuseLink(영문 UI)에서 촬영한 것이라 MuseLink 이름이 보이지만 화면 구성은 같습니다. 폴더, 주소, 접근 통계는 모두 예시 데이터입니다.
+스크린샷은 이름을 바꾸기 전의 원본 MuseLink(영문 UI)에서 촬영한 것이라 MuseLink 이름과 예전 회색 테마가 보입니다. 현재 PickleLink는 피클 공식 아이콘과 피클 그린 포인트의 다크 테마를 쓰고 상단에 연결 상태 뱃지·언어 선택·설정 버튼이 있지만, 탭과 각 화면의 구성은 같습니다. 폴더, 주소, 접근 통계는 모두 예시 데이터입니다.
 
 ## 기능 개요
 
@@ -63,7 +63,7 @@
 
 ## 다운로드 및 설치
 
-[GitHub Releases](https://github.com/cheapbutsimilar/MuseLink/releases/latest)에서 Windows x64, Linux x64, macOS Universal(Apple Silicon · Intel) 빌드를 고르세요(Windows는 WebView2 필요). 이 포크의 릴리스가 아직 없다면 [소스에서 빌드](#소스에서-빌드)해 사용할 수 있습니다.
+[GitHub Releases](https://github.com/cheapbutsimilar/PickleLink/releases/latest)에서 Windows x64, Linux x64, macOS Universal(Apple Silicon · Intel) 빌드를 고르세요(Windows는 WebView2 필요). 이 포크의 릴리스가 아직 없다면 [소스에서 빌드](#소스에서-빌드)해 사용할 수 있습니다.
 
 | 빌드 | 다운로드 및 실행 |
 | --- | --- |
@@ -83,7 +83,7 @@
 >    xattr -dr com.apple.quarantine /Applications/PickleLink.app
 >    ```
 
-실행 파일 이름(`muse-connector`), 앱 식별자, 데이터 폴더는 원본과의 호환을 위해 MuseLink와 같은 값을 그대로 씁니다. 따라서 **원본 MuseLink와 같은 PC에 함께 설치하면 설정·토큰·데이터 폴더를 공유하며 동시에 실행할 수 없습니다.**
+실행 파일 이름(`muse-connector`), 데이터 폴더(`~/.muse-bridge`), `MUSE_CONNECTOR_*` 환경 변수는 원본과의 호환을 위해 그대로 쓰지만, 앱 식별자는 `io.github.cheapbutsimilar.picklelink`로 분리했습니다. 데이터 폴더는 여전히 공유하므로 원본 MuseLink와 같은 PC에 함께 설치하면 설정·토큰을 함께 쓰고 동시에 실행할 수는 없습니다.
 
 ## 빠른 시작
 
@@ -210,7 +210,7 @@ pnpm -C muse-connector tauri build --bundles app --config '{"bundle":{"createUpd
 ### 포크 유지보수 메모
 
 - **자동 업데이트:** 업데이트 확인 주소는 이 포크의 GitHub Releases(`latest.json`)를 가리키지만, `muse-connector/src-tauri/tauri.conf.json`의 Minisign 공개 키는 아직 원본 MuseLink의 것입니다. 이 포크에서 릴리스를 배포하려면 `pnpm -C muse-connector tauri signer generate`로 새 키를 만들어 공개 키를 `tauri.conf.json`에 넣고, 개인 키를 저장소 Secret `TAURI_SIGNING_PRIVATE_KEY`에 등록해야 합니다. 그 전까지 앱 내 업데이트 설치는 동작하지 않습니다.
-- **내부 이름:** 크레이트/패키지 이름(`muse-connector`), 앱 식별자, 데이터 폴더, `MUSE_CONNECTOR_*` 환경 변수는 원본과의 호환과 테스트 안정성을 위해 바꾸지 않았습니다.
+- **내부 이름:** 크레이트/패키지 이름(`muse-connector`), 데이터 폴더(`~/.muse-bridge`), `MUSE_CONNECTOR_*` 환경 변수는 원본과의 호환과 테스트 안정성을 위해 그대로 둡니다. 앱 식별자만 `io.github.cheapbutsimilar.picklelink`로 분리해, Windows 앱 등록·설치 항목이 원본 MuseLink와 겹치지 않습니다.
 
 ## 피드백
 

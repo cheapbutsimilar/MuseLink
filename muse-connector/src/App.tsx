@@ -1,12 +1,13 @@
 import { useLanguage } from "@/lib/i18n";
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
-import { Play, Pause, X } from "lucide-react";
+import { Globe, Play, Pause, Settings as SettingsIcon, X } from "lucide-react";
 import { toast } from "sonner";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ScrollArea } from "@/components/ui/scroll-area";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { Spinner } from "@/components/ui/spinner";
@@ -17,12 +18,13 @@ import ChangelogDialog from "@/components/changelog-dialog";
 import UpdateNotice from "@/components/update-notice";
 import { useBridge, type BridgeModel } from "@/lib/use-bridge";
 import { useUpdater } from "@/lib/use-updater";
-import { LanguageProvider, defaultLanguage } from "@/lib/i18n";
+import { LanguageProvider, defaultLanguage, type Language } from "@/lib/i18n";
 import { connectionPresentation } from "@/lib/connection-presentation";
 import { providerToolAvailable, readSetupVerification, setupStorageKey } from "@/lib/setup-progress";
 import { hasFileGrant } from "@/lib/agent-setup";
 import { useDeviceName } from "@/lib/use-device-name";
 import Overview from "@/pages/overview";
+import appIcon from "../src-tauri/icons/128x128.png";
 
 const Connection = lazy(() => import("@/pages/connection"));
 const Roots = lazy(() => import("@/pages/roots"));
@@ -199,19 +201,38 @@ function AppContent({ bridge }: { bridge: BridgeModel }) {
   const needsAttention = !!s?.connection_configured && !s.setup_error && (presentation.tone === "warning" || presentation.tone === "error");
   const showConnectionControl = !!s && (!paused || s.connection_configured && !guiding);
   return <TooltipProvider><main className="flex h-dvh flex-col" style={{ "--setup-guide-space": `${guideSpace}px` } as CSSProperties}>
-    <header className="app-shell app-header flex shrink-0 items-center justify-between gap-3">
-      <div className="flex min-w-0 flex-col gap-2">
-        <div className="flex flex-wrap items-center gap-3"><h1 className="text-xl leading-7 font-semibold">{t("Pickle连接器")}</h1>{s ? <Badge variant="outline">{s.profile === "development" ? t("开发隔离") : `v${s.version}`}</Badge> : null}</div>
+    <header className="app-shell app-header shrink-0">
+      <div className="app-brand">
+        <div className="app-brand-mark">
+          <span className="app-logo"><img src={appIcon} alt="" width={36} height={36} draggable={false} /></span>
+          <h1 className="app-wordmark">{t("Pickle连接器")}</h1>
+          {s ? <Badge variant="outline" className="text-muted-foreground">{s.profile === "development" ? t("开发隔离") : `v${s.version}`}</Badge> : null}
+        </div>
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1" role="status" aria-atomic="true"><StatusBadge tone={presentation.tone} pending={presentation.pending}>{presentation.label}</StatusBadge>{connectionDirty ? <span className="text-caption text-muted-foreground">{t("连接草稿未应用")}</span> : null}</div>
       </div>
-      {showConnectionControl ? <Button disabled={!s || transitional || (paused && (!!s.setup_error || !!busy || (s.profile === "production" && !providerToolAvailable(s))))} onClick={() => void bridge.run(paused ? "startConnection" : "pauseConnection", "toggle_connection", { enable: paused }, paused ? undefined : t("本应用连接已暂停"))}>
-        {transitional ? <Spinner data-icon="inline-start" aria-hidden="true" role="presentation" /> : paused ? <Play data-icon="inline-start" /> : <Pause data-icon="inline-start" />}{transitional ? stopping ? t("正在暂停…") : t("正在开启…") : paused ? t("开启连接") : t("暂停连接")}
-      </Button> : null}
+      <div className="app-actions">
+        {showConnectionControl ? <Button size="sm" variant={paused ? "default" : "outline"} disabled={!s || transitional || (paused && (!!s.setup_error || !!busy || (s.profile === "production" && !providerToolAvailable(s))))} onClick={() => void bridge.run(paused ? "startConnection" : "pauseConnection", "toggle_connection", { enable: paused }, paused ? undefined : t("本应用连接已暂停"))}>
+          {transitional ? <Spinner data-icon="inline-start" aria-hidden="true" role="presentation" /> : paused ? <Play data-icon="inline-start" /> : <Pause data-icon="inline-start" />}{transitional ? stopping ? t("正在暂停…") : t("正在开启…") : paused ? t("开启连接") : t("暂停连接")}
+        </Button> : null}
+        {s ? <Select value={s.desktop.language ?? defaultLanguage} disabled={!!busy} onValueChange={(language: Language) => void bridge.run(t("正在切换界面语言"), "set_language", { language })}>
+          <SelectTrigger id="header-language" size="sm" aria-label={t("界面语言")} title={t("界面语言")} className="gap-1.5 px-2.5 max-[560px]:*:data-[slot=select-value]:hidden">
+            <Globe aria-hidden="true" className="size-4 text-muted-foreground" />
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent position="popper" align="end">
+            <SelectItem value="ko"><span lang="ko">한국어</span></SelectItem>
+            <SelectItem value="zh-CN"><span lang="zh-CN">简体中文</span></SelectItem>
+            <SelectItem value="en"><span lang="en">English</span></SelectItem>
+            <SelectItem value="ja"><span lang="ja">日本語</span></SelectItem>
+          </SelectContent>
+        </Select> : null}
+        <Button variant={page === "settings" ? "secondary" : "ghost"} size="icon-sm" className="size-9" aria-label={t("设置")} title={t("设置")} aria-pressed={page === "settings"} onClick={() => navigate("settings")}><SettingsIcon /></Button>
+      </div>
     </header>
     <Tabs value={page} onValueChange={navigate} className="min-h-0 flex-1 gap-0">
-      <nav className="app-shell app-navigation shrink-0" aria-label={t("主导航")}><TabsList className="grid h-10 w-full grid-cols-6">{pages.map(([value, label]) => <TabsTrigger key={value} value={value} title={t(label)} className="min-w-0 overflow-hidden px-1.5 text-center text-xs sm:text-sm"><span className="truncate">{t(label)}</span></TabsTrigger>)}</TabsList></nav>
+      <nav className="app-shell app-navigation shrink-0" aria-label={t("主导航")}><TabsList className="grid w-full grid-cols-6">{pages.map(([value, label]) => <TabsTrigger key={value} value={value} title={t(label)} className="min-w-0 overflow-hidden px-1.5 text-center text-xs sm:text-sm"><span className="truncate">{t(label)}</span></TabsTrigger>)}</TabsList></nav>
       <ScrollArea ref={scroll} className="app-scroll min-h-0 flex-1" type="hover" scrollHideDelay={150}>
-        <div className="app-shell app-page flex flex-col gap-4">
+        <div className="app-shell app-page flex flex-col gap-5">
           {error && !confirmation && !(needsAttention && error === s?.status.note) ? <Notice title={t("操作未完成")} error><p>{diagnostic(error)}</p><Button variant="ghost" size="sm" onClick={() => bridge.setError(null)}><X data-icon="inline-start" />{t("收起提示")}</Button></Notice> : null}
           {s?.setup_error && !s.fresh_setup ? <Notice title={t("配置需要修复")} tone="warning">{diagnostic(s.setup_error)}</Notice> : null}
           {needsAttention && !guiding ? <Notice title={s.status.health === "Conflict" ? t("本地端口冲突") : t("连接需要处理")} tone={presentation.tone === "error" ? "error" : "warning"}>{s.agent_ready && s.status.agent_public_verified === false && s.status.health === "Up" ? t("Pickle 专用令牌的公网验证未通过，请重试。") : diagnostic(s.status.note)}</Notice> : null}

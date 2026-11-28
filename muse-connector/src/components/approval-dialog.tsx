@@ -94,7 +94,7 @@ export default function ApprovalDialog({ bridge }: { bridge: BridgeModel }) {
       >
         <DialogHeader>
           <div className="flex flex-wrap items-center gap-2">
-            <ShieldAlert className="size-4 shrink-0" />
+            <ShieldAlert className="size-4 shrink-0 text-status-warning" aria-hidden="true" />
             <DialogTitle>
               {highRisk ? t("允许执行高风险命令？") : t("允许 Pickle 运行此命令？")}
             </DialogTitle>

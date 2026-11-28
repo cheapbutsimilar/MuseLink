@@ -4,10 +4,10 @@
   "version": "0.3.1",
   "description": "PickleLink desktop UI for connecting the Pickle AI assistant to authorized local files on Windows, Linux, and macOS, plus optional Windows sandboxed commands. Fork of Aenvo/MuseLink.",
   "license": "MIT",
-  "homepage": "https://github.com/cheapbutsimilar/MuseLink",
+  "homepage": "https://github.com/cheapbutsimilar/PickleLink",
   "repository": {
     "type": "git",
-    "url": "https://github.com/cheapbutsimilar/MuseLink.git",
+    "url": "https://github.com/cheapbutsimilar/PickleLink.git",
     "directory": "muse-connector"
   },
   "type": "module",

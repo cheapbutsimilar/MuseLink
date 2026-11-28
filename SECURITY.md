@@ -17,7 +17,7 @@ Security updates are provided for the latest released version.
 
 请通过以下方式私下提交：
 
-- 使用本仓库的 [GitHub Security Advisories](https://github.com/cheapbutsimilar/MuseLink/security/advisories/new)（推荐）提交私密漏洞报告。
+- 使用本仓库的 [GitHub Security Advisories](https://github.com/cheapbutsimilar/PickleLink/security/advisories/new)（推荐）提交私密漏洞报告。
 
 提交报告时，请尽量提供：
 
@@ -33,7 +33,7 @@ Security updates are provided for the latest released version.
 
 Please report vulnerabilities privately via:
 
-- [GitHub Security Advisories](https://github.com/cheapbutsimilar/MuseLink/security/advisories/new) (preferred)
+- [GitHub Security Advisories](https://github.com/cheapbutsimilar/PickleLink/security/advisories/new) (preferred)
 
 When submitting a report, please include:
 

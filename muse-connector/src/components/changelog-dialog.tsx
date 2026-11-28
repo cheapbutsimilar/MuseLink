@@ -39,10 +39,10 @@ interface ReleaseNode {
 }
 
 const fallbackRemoteUrls = {
-  "zh-CN": "https://github.com/cheapbutsimilar/MuseLink/blob/main/CHANGELOG.md",
-  en: "https://github.com/cheapbutsimilar/MuseLink/blob/main/CHANGELOG.en.md",
-  ja: "https://github.com/cheapbutsimilar/MuseLink/blob/main/CHANGELOG.en.md",
-  ko: "https://github.com/cheapbutsimilar/MuseLink/blob/main/CHANGELOG.en.md",
+  "zh-CN": "https://github.com/cheapbutsimilar/PickleLink/blob/main/CHANGELOG.md",
+  en: "https://github.com/cheapbutsimilar/PickleLink/blob/main/CHANGELOG.en.md",
+  ja: "https://github.com/cheapbutsimilar/PickleLink/blob/main/CHANGELOG.en.md",
+  ko: "https://github.com/cheapbutsimilar/PickleLink/blob/main/CHANGELOG.en.md",
 } as const;
 
 function normalizeVersion(version: string) {
@@ -315,7 +315,7 @@ export default function ChangelogDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
         showCloseButton={false}
-        className="flex max-h-[82dvh] flex-col gap-4 overflow-hidden rounded-[14px] p-6 shadow-[0_12px_32px_rgba(0,0,0,0.55)] sm:max-w-[640px]"
+        className="flex max-h-[82dvh] flex-col gap-4 overflow-hidden rounded-[14px] p-6 shadow-overlay sm:max-w-[640px]"
       >
         <DialogHeader className="shrink-0 gap-1">
           <div className="flex items-center justify-between gap-3">
@@ -324,7 +324,7 @@ export default function ChangelogDialog({
                 {mode === "release" ? t("更新详情") : t("更新日志")}
               </DialogTitle>
               {showNewVersionBadge && latestVersion ? (
-                <span className="inline-flex items-center justify-center rounded-full border-[0.8px] border-status-success px-2 py-0.5 text-xs leading-4 font-medium text-status-success">
+                <span className="inline-flex items-center justify-center rounded-full border border-brand-line bg-brand-soft px-2 py-0.5 text-xs leading-4 font-medium text-status-success">
                   {t("发现新版本 v{0}", normalizeVersion(latestVersion))}
                 </span>
               ) : null}
@@ -362,7 +362,7 @@ export default function ChangelogDialog({
         </DialogHeader>
 
         <ScrollArea
-          className="-mr-[22px] flex min-h-0 flex-1 flex-col overflow-hidden [&>[data-slot=scroll-area-viewport]]:h-auto [&>[data-slot=scroll-area-viewport]]:max-h-[calc(82dvh-148px)] [&>[data-slot=scroll-area-viewport]]:min-h-0 [&>[data-slot=scroll-area-viewport]]:flex-1 [&_[data-slot=scroll-area-scrollbar]]:w-[10px] [&_[data-slot=scroll-area-scrollbar]]:px-[2px] [&_[data-slot=scroll-area-thumb]]:bg-[#999999]/75 hover:[&_[data-slot=scroll-area-thumb]]:bg-[#999999]"
+          className="-mr-[22px] flex min-h-0 flex-1 flex-col overflow-hidden [&>[data-slot=scroll-area-viewport]]:h-auto [&>[data-slot=scroll-area-viewport]]:max-h-[calc(82dvh-148px)] [&>[data-slot=scroll-area-viewport]]:min-h-0 [&>[data-slot=scroll-area-viewport]]:flex-1 [&_[data-slot=scroll-area-scrollbar]]:w-[10px] [&_[data-slot=scroll-area-scrollbar]]:px-[2px] [&_[data-slot=scroll-area-thumb]]:bg-scrollbar-thumb hover:[&_[data-slot=scroll-area-thumb]]:bg-scrollbar-thumb-hover"
           type="always"
         >
           <div className="flex flex-col gap-6 pb-1 pr-[22px]">

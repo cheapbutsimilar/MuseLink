@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="assets/muselink-logo.png" alt="PickleLink 应用图标" width="128">
+  <img src="assets/picklelink-icon.png" alt="PickleLink 应用图标" width="128">
 </p>
 
 <h1 align="center">PickleLink · Pickle连接器</h1>
@@ -10,7 +10,7 @@
 
 <p align="center">
   <a href="README.md">한국어</a> · <a href="README.en.md">English</a> · <a href="README.zh-CN.md">简体中文</a> · <a href="README.ja.md">日本語</a> ·
-  <a href="https://github.com/cheapbutsimilar/MuseLink/releases/latest">下载最新版</a> ·
+  <a href="https://github.com/cheapbutsimilar/PickleLink/releases/latest">下载最新版</a> ·
   <a href="#使用指南">使用指南</a> · <a href="#从源码构建">源码构建</a> ·
   <a href="CHANGELOG.md">更新日志</a>
 </p>
@@ -48,7 +48,7 @@
   </tr>
 </table>
 
-截图取自改名前的上游 MuseLink，因此仍显示 MuseLink 名称，界面布局相同；目录、地址和访问统计均为演示数据。
+截图取自改名前的上游 MuseLink，因此仍显示 MuseLink 名称和旧的灰色主题。现在的 PickleLink 使用 Pickle 官方图标和以 Pickle 绿为强调色的深色主题，顶部增加了连接状态徽章、语言切换与设置按钮，但标签页与各页面布局相同；目录、地址和访问统计均为演示数据。
 
 ## 功能概览
 
@@ -63,7 +63,7 @@
 
 ## 下载与安装
 
-在 [GitHub Releases](https://github.com/cheapbutsimilar/MuseLink/releases/latest) 选择 Windows x64、Linux x64 或 macOS（Apple Silicon & Intel 通用版）安装文件（Windows 版本需要 WebView2）。
+在 [GitHub Releases](https://github.com/cheapbutsimilar/PickleLink/releases/latest) 选择 Windows x64、Linux x64 或 macOS（Apple Silicon & Intel 通用版）安装文件（Windows 版本需要 WebView2）。
 
 | 版本 | 下载与启动 |
 | --- | --- |
@@ -83,6 +83,8 @@
 >    xattr -dr com.apple.quarantine /Applications/PickleLink.app
 >    ```
 > （如更偏好完全本地编译，也可参考下方 [从源码构建 → macOS](#macos)；Linux 同样支持 [从源码构建 → Linux](#linux)。）
+
+可执行文件名（`muse-connector`）、数据目录（`~/.muse-bridge`）与 `MUSE_CONNECTOR_*` 环境变量为保持与上游兼容而沿用，但应用标识已单独拆分为 `io.github.cheapbutsimilar.picklelink`。由于数据目录仍然共用，与上游 MuseLink 装在同一台电脑时会共用设置与令牌，且不能同时运行。
 
 ## 使用指南
 

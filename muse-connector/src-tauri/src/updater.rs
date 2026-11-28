@@ -22,17 +22,17 @@ use std::time::{Duration, Instant};
 use tauri::{AppHandle, Emitter, State};
 use tauri_plugin_updater::{Error as UpdaterError, Update, UpdaterExt};
 
-pub const RELEASES_PAGE_URL: &str = "https://github.com/cheapbutsimilar/MuseLink/releases/latest";
+pub const RELEASES_PAGE_URL: &str = "https://github.com/cheapbutsimilar/PickleLink/releases/latest";
 const DEFAULT_MANIFEST_URL: &str =
-    "https://github.com/cheapbutsimilar/MuseLink/releases/latest/download/latest.json";
+    "https://github.com/cheapbutsimilar/PickleLink/releases/latest/download/latest.json";
 const CHANGELOG_RAW_ZH_URL: &str =
-    "https://raw.githubusercontent.com/cheapbutsimilar/MuseLink/main/CHANGELOG.md";
+    "https://raw.githubusercontent.com/cheapbutsimilar/PickleLink/main/CHANGELOG.md";
 const CHANGELOG_RAW_EN_URL: &str =
-    "https://raw.githubusercontent.com/cheapbutsimilar/MuseLink/main/CHANGELOG.en.md";
+    "https://raw.githubusercontent.com/cheapbutsimilar/PickleLink/main/CHANGELOG.en.md";
 const CHANGELOG_WEB_ZH_URL: &str =
-    "https://github.com/cheapbutsimilar/MuseLink/blob/main/CHANGELOG.md";
+    "https://github.com/cheapbutsimilar/PickleLink/blob/main/CHANGELOG.md";
 const CHANGELOG_WEB_EN_URL: &str =
-    "https://github.com/cheapbutsimilar/MuseLink/blob/main/CHANGELOG.en.md";
+    "https://github.com/cheapbutsimilar/PickleLink/blob/main/CHANGELOG.en.md";
 
 const BUNDLED_CHANGELOG_ZH: &str = include_str!("../../../CHANGELOG.md");
 const BUNDLED_CHANGELOG_EN: &str = include_str!("../../../CHANGELOG.en.md");
@@ -755,7 +755,7 @@ mod tests {
             "version": "v0.2.2",
             "platforms": {
                 "windows-x86_64": {
-                    "url": "https://github.com/cheapbutsimilar/MuseLink/releases/download/v0.2.2/PickleLink-0.2.2-windows-x64-setup.exe",
+                    "url": "https://github.com/cheapbutsimilar/PickleLink/releases/download/v0.2.2/PickleLink-0.2.2-windows-x64-setup.exe",
                     "signature": "disposable-invalid-signature"
                 }
             }

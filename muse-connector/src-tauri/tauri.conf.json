@@ -3,7 +3,7 @@
   "productName": "PickleLink",
   "mainBinaryName": "muse-connector",
   "version": "0.3.1",
-  "identifier": "io.github.aenvo.muselink",
+  "identifier": "io.github.cheapbutsimilar.picklelink",
   "build": {
     "beforeDevCommand": "pnpm dev",
     "devUrl": "http://localhost:1420",
@@ -13,7 +13,7 @@
   "app": {
     "windows": [
       {
-        "title": "Pickle连接器",
+        "title": "PickleLink",
         "width": 720,
         "height": 680,
         "resizable": true,
@@ -58,7 +58,7 @@
     "updater": {
       "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDQ4QTU1NTI1QUFGOUFENzUKUldSMXJmbXFKVldsU0xpaW9OakRwVm1GZzZ5Y0p4alVBZ3A0VnFWblBHWkJDMFArdnJhMmV3VS8K",
       "endpoints": [
-        "https://github.com/cheapbutsimilar/MuseLink/releases/latest/download/latest.json"
+        "https://github.com/cheapbutsimilar/PickleLink/releases/latest/download/latest.json"
       ],
       "windows": {
         "installMode": "passive"

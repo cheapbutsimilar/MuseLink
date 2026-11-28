@@ -10,7 +10,7 @@ import { Spinner } from "@/components/ui/spinner";
 import { formatBytes } from "@/lib/use-bridge";
 import type { UpdaterModel } from "@/lib/use-updater";
 
-const githubRepositoryUrl = "https://github.com/cheapbutsimilar/MuseLink";
+const githubRepositoryUrl = "https://github.com/cheapbutsimilar/PickleLink";
 
 export default function About({
   version,
@@ -59,7 +59,7 @@ export default function About({
       <CardHeader className="flex flex-col gap-4 px-6 py-5">
         <div className="flex w-full flex-wrap items-center justify-between gap-x-6 gap-y-3">
           <div className="flex min-w-0 items-center gap-3">
-            <img src={appIcon} alt="" width={48} height={48} className="size-12 shrink-0" />
+            <span className="app-logo" data-size="lg"><img src={appIcon} alt="" width={48} height={48} draggable={false} /></span>
             <div className="min-w-0">
               <CardTitle id="about-title">{t("Pickle连接器")}</CardTitle>
               <CardDescription>{t("版本 v{0}", version)}</CardDescription>
