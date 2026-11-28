@@ -25,7 +25,7 @@
   <a href="./LICENSE"><img alt="MIT License" src="https://img.shields.io/badge/License-MIT-green"></a>
 </p>
 
-![연결 상태, 공개 주소, 파일 활동을 보여 주는 개요 화면](assets/readme/en/overview.png)
+![연결 상태, 공개 주소, 파일 활동을 보여 주는 개요 화면](assets/readme/ko/overview.png)
 
 ## 화면 미리 보기
 
@@ -34,21 +34,21 @@
 <table>
   <tr>
     <td width="33%" align="center">
-      <a href="assets/readme/en/setup-guide.png"><img src="assets/readme/en/setup-guide.png" alt="연결 화면과 오른쪽 아래의 초기 설정 안내"></a><br>
+      <a href="assets/readme/ko/setup-guide.png"><img src="assets/readme/ko/setup-guide.png" alt="연결 화면과 오른쪽 아래의 초기 설정 안내"></a><br>
       <sub>초기 설정 · 피클 연결</sub>
     </td>
     <td width="33%" align="center">
-      <a href="assets/readme/en/file-access.png"><img src="assets/readme/en/file-access.png" alt="폴더 권한 범위와 명령 실행 샌드박스 스위치가 있는 파일 권한 화면"></a><br>
+      <a href="assets/readme/ko/file-access.png"><img src="assets/readme/ko/file-access.png" alt="폴더 권한 범위와 명령 실행 샌드박스 스위치가 있는 파일 권한 화면"></a><br>
       <sub>파일 권한 · 권한 범위와 명령 샌드박스</sub>
     </td>
     <td width="33%" align="center">
-      <a href="assets/readme/en/settings.png"><img src="assets/readme/en/settings.png" alt="일반 설정과 데이터 관리가 있는 설정 화면"></a><br>
+      <a href="assets/readme/ko/settings.png"><img src="assets/readme/ko/settings.png" alt="일반 설정과 데이터 관리가 있는 설정 화면"></a><br>
       <sub>설정 · 일반 및 데이터</sub>
     </td>
   </tr>
 </table>
 
-스크린샷은 이름을 바꾸기 전의 원본 MuseLink(영문 UI)에서 촬영한 것이라 MuseLink 이름과 예전 회색 테마가 보입니다. 현재 PickleLink는 피클 공식 아이콘과 피클 그린 포인트의 다크 테마를 쓰고 상단에 연결 상태 뱃지·언어 선택·설정 버튼이 있지만, 탭과 각 화면의 구성은 같습니다. 폴더, 주소, 접근 통계는 모두 예시 데이터입니다.
+화면은 PickleLink를 한국어 UI로 직접 띄워 촬영했습니다. 상단에 피클 공식 아이콘과 피클 그린 포인트의 다크 테마, 연결 상태 뱃지·언어 선택·설정 버튼이 보입니다. 폴더 경로, 공개 주소, 접근 통계는 모두 예시 데이터입니다. 영어·일본어·중국어 UI 화면은 각 언어 README에서 볼 수 있습니다.
 
 ## 기능 개요
 
