@@ -285,7 +285,7 @@ export default function SetupGuide({
         : <div className="flex flex-col gap-2">
           <p role="status">{t("复制失败，请手动复制下方说明。")}</p>
           <textarea ref={copyFallback} aria-label={t("给 Pickle 的连接说明")} readOnly rows={3} value={instructions ?? ""}
-            className="w-full resize-none rounded-md border border-input bg-white/[0.03] p-2 text-caption text-foreground" />
+            className="w-full resize-none rounded-md border border-input bg-surface-field p-2 text-caption text-foreground" />
         </div> : null}
     </>;
     // 步骤正文并排提供复制说明与复制令牌，底部专注流程推进。

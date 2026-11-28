@@ -143,7 +143,7 @@ export default function AgentConnection({
                 </label>
                 <textarea
                   id="muse-agent-instructions"
-                  className="max-h-48 min-h-24 w-full resize-y rounded-md border border-input bg-white/[0.03] p-2 text-caption"
+                  className="max-h-48 min-h-24 w-full resize-y rounded-md border border-input bg-surface-field p-2 text-caption"
                   value={copyResult.instructions}
                   readOnly
                   onFocus={event => event.currentTarget.select()}

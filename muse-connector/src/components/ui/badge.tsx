@@ -14,7 +14,7 @@ const badgeVariants = cva(
         destructive:
           "border-status-error/35 bg-status-error/[0.12] text-status-error focus-visible:ring-destructive/40 [a&]:hover:bg-status-error/20",
         outline:
-          "border-border-strong bg-white/[0.03] text-foreground/90 [a&]:hover:bg-accent [a&]:hover:text-accent-foreground",
+          "border-border-strong bg-surface-field text-foreground/90 [a&]:hover:bg-accent [a&]:hover:text-accent-foreground",
         ghost: "[a&]:hover:bg-accent [a&]:hover:text-accent-foreground",
         link: "text-brand-emerald underline-offset-4 [a&]:hover:underline",
         status: "font-medium",

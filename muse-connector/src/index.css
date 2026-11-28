@@ -29,6 +29,10 @@
   --border: rgba(255, 255, 255, 0.08);
   --border-strong: rgba(255, 255, 255, 0.16);
   --input: rgba(255, 255, 255, 0.14);
+  /* Translucent fills layered on cards: resting fields, hover and pressed states. */
+  --surface-field: rgba(255, 255, 255, 0.03);
+  --surface-hover: rgba(255, 255, 255, 0.05);
+  --surface-active: rgba(255, 255, 255, 0.08);
   --ring: #34D399;
   --status-success: #34D399;
   --status-warning: #F5B544;
@@ -80,6 +84,9 @@
   --color-brand-soft: var(--brand-soft);
   --color-brand-line: var(--brand-line);
   --color-border-strong: var(--border-strong);
+  --color-surface-field: var(--surface-field);
+  --color-surface-hover: var(--surface-hover);
+  --color-surface-active: var(--surface-active);
   --shadow-card: var(--elevation-card);
   --shadow-overlay: var(--elevation-overlay);
   --text-caption: 0.8125rem;
@@ -163,9 +170,9 @@ html:hover::-webkit-scrollbar-thumb:hover, html:hover *::-webkit-scrollbar-thumb
 .detail-grid dt { font-size: var(--text-caption); line-height: 1.6; }
 .detail-grid dd { margin: 0; font-size: var(--text-sm); line-height: 1.6; }
 .metric-grid { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 12px; }
-.metric-grid > div { min-width: 0; padding: 12px 14px; border: 1px solid var(--border); border-radius: var(--radius); background: rgba(255, 255, 255, 0.02); }
+.metric-grid > div { min-width: 0; padding: 12px 14px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface-field); }
 /* Connection status pill: connected = green, waiting = gray, attention/error = amber. */
-.status-badge { --tone: var(--status-neutral); --tone-bg: rgba(255, 255, 255, 0.04); --tone-line: var(--border); gap: 8px; padding: 3px 11px 3px 9px; border: 1px solid var(--tone-line); border-radius: 999px; background: var(--tone-bg); color: var(--tone); font-size: var(--text-caption); line-height: 1.25rem; font-weight: 500; }
+.status-badge { --tone: var(--status-neutral); --tone-bg: var(--surface-field); --tone-line: var(--border); gap: 8px; padding: 3px 11px 3px 9px; border: 1px solid var(--tone-line); border-radius: 999px; background: var(--tone-bg); color: var(--tone); font-size: var(--text-caption); line-height: 1.25rem; font-weight: 500; }
 .status-badge[data-tone="success"] { --tone: var(--status-success); --tone-bg: var(--brand-soft); --tone-line: var(--brand-line); }
 .status-badge[data-tone="warning"], .status-badge[data-tone="error"] { --tone: var(--status-warning); --tone-bg: rgba(245, 181, 68, 0.1); --tone-line: rgba(245, 181, 68, 0.32); }
 .status-badge[data-tone="neutral"] { --tone: var(--status-neutral); }
@@ -176,7 +183,7 @@ html:hover::-webkit-scrollbar-thumb:hover, html:hover *::-webkit-scrollbar-thumb
 .log-code[data-severity="ok"] { --tone: var(--status-success); --tone-bg: var(--brand-soft); --tone-line: var(--brand-line); }
 .log-code[data-severity="warning"] { --tone: var(--status-warning); --tone-bg: rgba(245, 181, 68, 0.1); --tone-line: rgba(245, 181, 68, 0.3); }
 .log-code[data-severity="error"] { --tone: var(--status-error); --tone-bg: rgba(248, 113, 113, 0.1); --tone-line: rgba(248, 113, 113, 0.3); }
-.log-code[data-severity="info"] { --tone: var(--muted-foreground); --tone-bg: rgba(255, 255, 255, 0.04); --tone-line: var(--border); }
+.log-code[data-severity="info"] { --tone: var(--muted-foreground); --tone-bg: var(--surface-field); --tone-line: var(--border); }
 .log-row[data-severity="error"] > :first-child { box-shadow: inset 2px 0 0 var(--status-error); }
 .log-row[data-severity="warning"] > :first-child { box-shadow: inset 2px 0 0 var(--status-warning); }
 .log-row { content-visibility: auto; contain-intrinsic-size: auto 48px; }
