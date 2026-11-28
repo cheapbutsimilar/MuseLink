@@ -1,4 +1,4 @@
-; MuseLink NSIS installer hooks
+; PickleLink NSIS installer hooks (macro names inherited from upstream MuseLink)
 ; 等待安装目录内随包托管的 Everything.exe 释放文件写锁，避免原地升级时覆盖失败。
 ; 只探测 $INSTDIR\everything\Everything.exe，绝不终止用户自行安装的系统 Everything 实例。
 

@@ -32,7 +32,7 @@ export default function UpdateNotice({
       aria-label={t("新版本提示")}
       hidden={suspended}
     >
-      <Card className="gap-0 overflow-hidden rounded-[14px] py-0 shadow-[0_10px_24px_rgba(0,0,0,0.45)] max-[600px]:py-0">
+      <Card className="gap-0 overflow-hidden rounded-[14px] py-0 shadow-overlay max-[600px]:py-0">
         <CardHeader className="flex flex-row items-center justify-between gap-2 border-b py-[10px] pl-4 pr-3">
           <CardTitle className="text-sm leading-[22px] font-medium">
             {t("发现新版本 v{0}", result.version)}

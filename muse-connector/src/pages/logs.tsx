@@ -5,7 +5,6 @@ import { listen } from "@tauri-apps/api/event";
 import { ScrollText, Copy, Check, Pause, Play, Search } from "lucide-react";
 import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableHeader, TableHead, TableBody, TableRow, TableCell } from "@/components/ui/table";
@@ -114,19 +113,32 @@ function useLogFeed(active: boolean) {
   return { records, error };
 }
 
+type LogSeverity = "ok" | "warning" | "error" | "info";
+
+// HTTP status codes and runtime levels share one severity scale for colouring.
+function logSeverity(code: string): LogSeverity {
+  const status = Number(code);
+  if (Number.isFinite(status) && code.trim() !== "") return status >= 500 ? "error" : status >= 400 ? "warning" : status >= 200 && status < 400 ? "ok" : "info";
+  const level = code.toLowerCase();
+  if (level === "error" || level === "fatal") return "error";
+  if (level === "warning" || level === "warn") return "warning";
+  return "info";
+}
+
 const LogTableRow = memo(function LogTableRow({ entry, show }: { entry: ParsedLog; show: (entry: ParsedLog, trigger: HTMLButtonElement) => void }) {
   const { language, t } = useLanguage();
+  const severity = logSeverity(entry.code);
   return (
-    <TableRow className="log-row">
-      <TableCell className="text-sm tabular-nums">{entry.time && Number.isFinite(entry.timeMs) ? clock[language].format(entry.timeMs) : "—"}</TableCell>
-      <TableCell className="max-w-72 text-sm">
+    <TableRow className="log-row" data-severity={severity}>
+      <TableCell className="text-muted-foreground tabular-nums">{entry.time && Number.isFinite(entry.timeMs) ? clock[language].format(entry.timeMs) : "—"}</TableCell>
+      <TableCell className="max-w-72">
         <Tooltip>
           <TooltipTrigger asChild><span className="block truncate">{entry.summary}</span></TooltipTrigger>
           <TooltipContent className="max-w-sm break-all">{entry.summary}</TooltipContent>
         </Tooltip>
       </TableCell>
-      <TableCell><Badge variant="outline">{entry.code}</Badge></TableCell>
-      <TableCell><Button variant="ghost" size="sm" onClick={event => show(entry, event.currentTarget)} aria-label={t("查看日志 {0} 详情", entry.record.seq)}>{t("详情")}</Button></TableCell>
+      <TableCell><span className="log-code" data-severity={severity}>{entry.code}</span></TableCell>
+      <TableCell className="text-right"><Button variant="ghost" size="sm" className="h-7 text-muted-foreground hover:text-foreground" onClick={event => show(entry, event.currentTarget)} aria-label={t("查看日志 {0} 详情", entry.record.seq)}>{t("详情")}</Button></TableCell>
     </TableRow>
   );
 });
@@ -228,7 +240,7 @@ function LogView({ bridge, feed }: { bridge: BridgeModel; feed: ReturnType<typeo
         </div>
         {rows.length ? (
           <>
-            <Table>
+            <Table className="log-table">
               <TableHeader>
                 <TableRow>
                   <TableHead>{t("时间")}</TableHead>
@@ -258,7 +270,7 @@ function LogView({ bridge, feed }: { bridge: BridgeModel; feed: ReturnType<typeo
           <DialogTitle>{t("日志详情")}</DialogTitle>
           <DialogDescription>{detail?.time ? formatTime(detail.time, language) : t("尚无记录")} · {detail?.record.persisted ? t("已写入日志文件") : t("尚未写入文件，请检查存储")}</DialogDescription>
         </DialogHeader>
-        <pre className="max-h-[55vh] overflow-auto whitespace-pre-wrap break-all rounded-md bg-muted p-3 text-caption">{detail?.object ? JSON.stringify(detail.object, null, 2) : detail?.record.text}</pre>
+        <pre className="max-h-[55vh] overflow-auto whitespace-pre-wrap break-all rounded-md border bg-background p-3 font-mono text-caption leading-relaxed">{detail?.object ? JSON.stringify(detail.object, null, 2) : detail?.record.text}</pre>
         <DialogFooter>
           <Button variant="outline" onClick={async () => { try { await navigator.clipboard.writeText(detail?.record.text ?? ""); setCopied(true); } catch { bridge.setError(t("日志复制失败，请选择内容后手动复制。")); } }}>{copied ? <Check data-icon="inline-start" /> : <Copy data-icon="inline-start" />}{copied ? t("已复制") : t("复制此条")}</Button>
           <Button onClick={() => setDetail(null)}>{t("关闭")}</Button>

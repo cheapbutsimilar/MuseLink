@@ -6,7 +6,7 @@ import { toast } from "sonner";
 import { useLanguage } from "@/lib/i18n";
 import type { Snapshot } from "@/lib/use-bridge";
 
-export const RELEASES_URL = "https://github.com/cheapbutsimilar/MuseLink/releases/latest";
+export const RELEASES_URL = "https://github.com/cheapbutsimilar/PickleLink/releases/latest";
 
 export interface UpdateCheckResult {
   configured: boolean;

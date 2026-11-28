@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="assets/muselink-logo.png" alt="PickleLink アプリアイコン" width="128">
+  <img src="assets/picklelink-icon.png" alt="PickleLink アプリアイコン" width="128">
 </p>
 
 <h1 align="center">PickleLink — Pickle ローカルファイルコネクタ</h1>
@@ -10,7 +10,7 @@
 
 <p align="center">
   <a href="README.md">한국어</a> · <a href="README.en.md">English</a> · <a href="README.zh-CN.md">简体中文</a> · <a href="README.ja.md">日本語</a> ·
-  <a href="https://github.com/cheapbutsimilar/MuseLink/releases/latest">最新版をダウンロード</a> ·
+  <a href="https://github.com/cheapbutsimilar/PickleLink/releases/latest">最新版をダウンロード</a> ·
   <a href="#クイックスタート">クイックスタート</a> · <a href="#ソースからビルド">ソースからビルド</a> ·
   <a href="CHANGELOG.en.md">変更履歴</a>
 </p>
@@ -48,7 +48,7 @@
   </tr>
 </table>
 
-スクリーンショットは名称変更前の上流 MuseLink で撮影したもので、MuseLink の名称が表示されていますが、画面構成は同じです。フォルダー、URL、アクセス統計にはデモデータを使用しています。
+スクリーンショットは名称変更前の上流 MuseLink で撮影したもので、MuseLink の名称と以前のグレーのテーマが表示されています。現在の PickleLink は Pickle 公式アイコンと Pickle グリーンをアクセントにしたダークテーマを採用し、ヘッダーに接続ステータスバッジ・言語切り替え・設定ボタンがありますが、タブと各画面の構成は同じです。フォルダー、URL、アクセス統計にはデモデータを使用しています。
 
 ## 主な機能
 
@@ -63,7 +63,7 @@
 
 ## ダウンロードとインストール
 
-[GitHub Releases](https://github.com/cheapbutsimilar/MuseLink/releases/latest) から Windows x64、Linux x64、または macOS Universal（Apple Silicon・Intel 両対応）ビルドを選択してください（Windows 版には WebView2 が必要です）。
+[GitHub Releases](https://github.com/cheapbutsimilar/PickleLink/releases/latest) から Windows x64、Linux x64、または macOS Universal（Apple Silicon・Intel 両対応）ビルドを選択してください（Windows 版には WebView2 が必要です）。
 
 | 配布形式 | ダウンロードと起動 |
 | --- | --- |
@@ -83,6 +83,8 @@
 >    xattr -dr com.apple.quarantine /Applications/PickleLink.app
 >    ```
 > （ローカルで直接ビルドしたい場合は、下の [ソースからビルド → Linux](#linux) / [macOS](#macos) を参照してください。）
+
+実行ファイル名（`muse-connector`）、データフォルダー（`~/.muse-bridge`）、`MUSE_CONNECTOR_*` 環境変数は上流との互換性のためそのまま使用しますが、アプリ識別子は `io.github.cheapbutsimilar.picklelink` に分離しました。データフォルダーは引き続き共有されるため、上流の MuseLink と同じ PC にインストールすると設定とトークンを共有し、同時に実行することはできません。
 
 ## クイックスタート
 

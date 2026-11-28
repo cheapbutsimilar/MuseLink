@@ -7,7 +7,10 @@
 ## [Unreleased]
 
 ### PickleLink 分支
-- **面向 Pickle 的改名**：应用名称、窗口标题、托盘、安装包名称与全部界面文案改为 PickleLink / Pickle。为保持与上游 MuseLink 兼容，内部名称（crate 与包名 `muse-connector`、应用标识、数据目录、`MUSE_CONNECTOR_*` 变量）保持不变。
+- **面向 Pickle 的改名**：应用名称、窗口标题、托盘、安装包名称与全部界面文案改为 PickleLink / Pickle。为保持与上游 MuseLink 兼容，内部名称（crate 与包名 `muse-connector`、可执行文件名、数据目录 `~/.muse-bridge`、`MUSE_CONNECTOR_*` 变量）保持不变；应用标识已单独拆分，见下一条。
+- **仓库名与应用标识变更**：仓库更名为 `cheapbutsimilar/PickleLink`，README、Issue 模板、安全公告入口、更新检查与更新日志链接全部指向新地址。应用标识由 `io.github.aenvo.muselink` 改为 `io.github.cheapbutsimilar.picklelink`，Windows 应用注册与安装条目不再与上游 MuseLink 重叠。数据目录仍与上游共用，因此两者装在同一台电脑时会共用设置与令牌，且不能同时运行。标识变更后，界面本地状态（如首次配置指引进度）会重置一次，macOS 需要重新授予「文件与文件夹 / 完全磁盘访问」权限；导出日志的默认文件名改为 `picklelink-logs-*`。
+- **采用 Pickle 官方应用图标**：窗口、任务栏、托盘、安装包与 README 统一使用 Pickle 官方应用图标（绿色团子 + 黑眼睛），移除旧的幽灵吉祥物图标；应用顶部标题栏也会显示该图标。
+- **全新深色界面**：界面改为基于 CSS 变量的现代深色配色，以 Pickle 绿为强调色（主要按钮、当前标签页、已连接状态）。顶部标题栏整合图标、名称、连接状态徽章、界面语言切换与设置入口；卡片、输入框、按钮、活动趋势图、日志列表、审批弹窗与通知统一了圆角、间距与状态样式。功能、页面结构与文案保持不变。
 - **韩语界面**：界面、托盘菜单、窗口标题与原生对话框新增完整韩语（`ko`）翻译。未保存语言时默认使用韩语；仍可在「设置 → 常规」切换 English、简体中文与日本語。韩语界面下内嵌更新日志回退为英文。
 - **Pickle 接入说明**：「连接」页的「复制接入说明」现在复制面向 Pickle 聊天的说明：设备名称、隧道 HTTPS 地址、`<PICKLELINK_TOKEN>` 占位符与令牌使用规则（说明中不包含令牌本身）、接口摘要，以及可直接运行的 `curl` / Python 示例。改名说明也按相同方式重写。
 - **新增 `GET /agent/v1/health` 接口**：与其他 `/agent/v1` 接口一样使用专用令牌鉴权，返回 `ok`、`service`、`version` 以及搜索、读取、写入是否已授权，不暴露目录别名或路径。

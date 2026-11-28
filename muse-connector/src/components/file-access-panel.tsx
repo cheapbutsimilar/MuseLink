@@ -73,7 +73,7 @@ function DiskPicker({ selected, onChange, disabled }: { selected: string[] | nul
       </Button>
     </DropdownMenu.Trigger>
     <DropdownMenu.Portal>
-      <DropdownMenu.Content align="start" sideOffset={4} className="z-50 max-h-64 min-w-40 overflow-y-auto rounded-md border bg-popover p-1 text-popover-foreground shadow-md">
+      <DropdownMenu.Content align="start" sideOffset={4} className="z-50 max-h-64 min-w-40 overflow-y-auto rounded-lg border border-border-strong bg-popover p-1 text-popover-foreground shadow-overlay">
         <DropdownMenu.CheckboxItem className={itemClass} checked={selected === null} onSelect={event => event.preventDefault()} onCheckedChange={checked => onChange(checked ? null : [])}>
           {indicator}{t("所有磁盘")}
         </DropdownMenu.CheckboxItem>
@@ -173,13 +173,13 @@ function AccessEditor({ bridge, saved, initialRoots, platform, guided, onSaved }
           <p className="text-sm font-medium text-foreground">{t("选择 Pickle 的文件管理方式")}</p>
           <div className="grid min-w-0 gap-2" data-slot="radio-group" role="radiogroup" aria-label={t("选择 Pickle 的文件管理方式")}>
             {modes.map(({ key, label }) => (
-              <label key={key} className="flex min-w-0 cursor-pointer items-center gap-2.5 rounded-md border px-3 py-2.5 text-sm text-foreground transition-[border-color,background-color] hover:border-ring/70 has-checked:border-foreground/50 has-checked:bg-accent/50 has-disabled:cursor-not-allowed">
+              <label key={key} className="flex min-w-0 cursor-pointer items-center gap-2.5 rounded-md border px-3 py-2.5 text-sm text-foreground transition-[border-color,background-color] hover:border-border-strong has-checked:border-brand-line has-checked:bg-brand-soft has-disabled:cursor-not-allowed">
                 <input
                   type="radio"
                   name={`${prefix}-access-mode`}
                   value={key}
                   checked={mode === key}
-                  className="shrink-0 accent-primary focus-visible:outline focus-visible:outline-ring"
+                  className="shrink-0 accent-brand-emerald focus-visible:outline focus-visible:outline-ring"
                   onChange={() => {
                     setMode(key);
                     setEnableAllOperations(false);
@@ -251,7 +251,7 @@ function AccessEditor({ bridge, saved, initialRoots, platform, guided, onSaved }
             <label className="flex items-start gap-2 text-sm">
               <input
                 type="checkbox"
-                className="mt-1 shrink-0 accent-primary focus-visible:outline focus-visible:outline-ring"
+                className="mt-1 shrink-0 accent-brand-emerald focus-visible:outline focus-visible:outline-ring"
                 checked={enableAllOperations}
                 onChange={event => { setEnableAllOperations(event.target.checked); setError(null); }}
               />

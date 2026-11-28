@@ -1,9 +1,11 @@
 # PickleLink 协作指南
 
-- 本仓库是 [Aenvo/MuseLink](https://github.com/Aenvo/MuseLink) 的分支，面向韩国 AI 助手应用 Pickle。对外名称为 PickleLink（韩语「피클 PC 커넥터」、中文「Pickle连接器」）；crate / 包名 `muse-connector`、应用标识、数据目录与 `MUSE_CONNECTOR_*` 环境变量沿用上游，不要随意改名。保留 `LICENSE` 中的原始版权声明与各 README 的分支说明。
+- 本仓库是 [Aenvo/MuseLink](https://github.com/Aenvo/MuseLink) 的分支，面向韩国 AI 助手应用 Pickle。对外名称为 PickleLink（韩语「피클 PC 커넥터」、中文「Pickle连接器」）；crate / 包名 `muse-connector`、可执行文件名、数据目录（`~/.muse-bridge`）与 `MUSE_CONNECTOR_*` 环境变量沿用上游，不要随意改名；应用标识已与上游分离，为 `io.github.cheapbutsimilar.picklelink`（上游为 `io.github.aenvo.muselink`），仓库为 `cheapbutsimilar/PickleLink`。保留 `LICENSE` 中的原始版权声明与各 README 的分支说明。
 
 - `muse-connector/src/` 是 React 界面，`muse-connector/src-tauri/` 是 Tauri 和 Rust 后端。优先复用现有组件、状态模型和命令。
 - 界面文案通过 `muse-connector/src/lib/i18n.tsx`、`muse-connector/src/lib/messages.ts`（英、日）和 `muse-connector/src/lib/messages.ko.ts`（韩）管理，默认界面语言为韩语。更新页面、引导、托盘或反馈文案时同步中、英、日、韩四语（含 Rust 侧 `Language::text` 与 `muse-connector/src/lib/agent-setup.ts` 中的 Pickle 接入说明）。对外使用英文名 PickleLink 和中文名 Pickle连接器。
+- 应用图标源文件为 `assets/picklelink-icon.png`（Pickle 官方应用图标，2048×2048，与 `muse-connector/src-tauri/app-icon.png` 相同）。更换图标时在 `muse-connector` 下运行 `pnpm tauri icon` 重新生成 `src-tauri/icons/` 的桌面图标（PNG、`icon.ico`、`icon.icns`、Square / StoreLogo），并把 `icons/icon.png` 保持为 1024×1024；不要提交其生成的 `android/`、`ios/` 目录。图标底色为白色，界面内需放在浅色圆角容器（`.app-logo`）中显示。
+- 界面配色与圆角、阴影等通过 `muse-connector/src/index.css` 顶部的 CSS 变量管理（深色背景 `#0F1113`、卡片 `#171A1D`、强调色 Pickle 绿 `#1C6B3A` 与翡翠高亮 `#34D399`）。调整样式时优先改变量或 `components/ui/` 中的基础组件，不要在页面里写死颜色；顶部连接状态徽章约定为已连接=绿、等待=灰、需要处理 / 错误=琥珀。
 - 维护文件授权与令牌边界。新版 `/agent/v1` 使用独立令牌，文件访问受已保存的授权范围和当前系统账户权限约束。变更权限、路径解析或令牌处理时，用隔离测试目录和测试凭证验证。
 - 文件操作经 `muse-connector/src-tauri/src/core/handle/`（`windows.rs` / `unix.rs`）：打开句柄后核对对象实际路径与属性，读取只通过该句柄完成，写入以已验证目录中的临时文件替换并在重命名前后复核。校验后对象发生变化时返回 409 `path changed; retry`，不要退回只按路径字符串操作。
 - 本地开发使用 `pnpm -C muse-connector tauri dev` 的隔离配置。界面变更运行 `pnpm -C muse-connector build`。Rust 变更运行 `cargo test --manifest-path muse-connector/src-tauri/Cargo.toml --locked`。原生窗口、隧道或文件操作的验收需要在对应入口验证。
@@ -25,7 +27,7 @@ CI 工作流 `.github/workflows/windows.yml` 使用 runner 预装的 Node 22、p
 | `symlink_escape` | 含在上面的 Rust 测试内 | 执行（工作流启用开发者模式并设置 `MUSE_CONNECTOR_REQUIRE_SYMLINK_TESTS=1`） | 开发者模式开启时执行；否则标记未覆盖 | 执行 |
 | Everything 文件名 IPC `official_named_ipc_…` | `MUSE_CONNECTOR_EVERYTHING_QA=<官方二进制目录> cargo test --manifest-path muse-connector/src-tauri/Cargo.toml --locked -- --ignored` | 不执行 | 执行（2026-11-24 已通过） | — |
 | Everything NTFS 全卷 `official_ntfs_…` | 同上，另需 `MUSE_CONNECTOR_NTFS_QA_DIRS=<每块固定盘一个可写目录>` 且 Everything Service 运行中 | 不执行 | 不执行 | 执行 |
-| 真实隧道与 Muse 端到端 | 人工验收 | 不执行 | 不执行 | 人工 |
+| 真实隧道与 Pickle 端到端 | 人工验收 | 不执行 | 不执行 | 人工 |
 
 - `symlink_escape` 在缺少 `SeCreateSymbolicLinkPrivilege`（错误码 5 或 1314）时只标记未覆盖；开启 Windows 开发者模式后，非管理员账户也能真实执行。CI 通过环境变量把跳过转为失败，避免把「没跑」当成「通过」。
 - 两个 Everything 用例都标记为 `#[ignore]`，需要官方 `Everything.exe` 与 `es.exe`（版本与 SHA256 见 `muse-connector/scripts/package-portable.ps1`）。NTFS 用例还会启动命名实例对每块固定盘做全卷索引，在开发者工作机上 I/O 开销过大，因此只在专用环境执行。

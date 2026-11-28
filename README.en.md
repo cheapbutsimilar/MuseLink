@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="assets/muselink-logo.png" alt="PickleLink app icon" width="128">
+  <img src="assets/picklelink-icon.png" alt="PickleLink app icon" width="128">
 </p>
 
 <h1 align="center">PickleLink — PC Connector for Pickle</h1>
@@ -10,7 +10,7 @@
 
 <p align="center">
   <a href="README.md">한국어</a> · <a href="README.en.md">English</a> · <a href="README.zh-CN.md">简体中文</a> · <a href="README.ja.md">日本語</a> ·
-  <a href="https://github.com/cheapbutsimilar/MuseLink/releases/latest">Download latest</a> ·
+  <a href="https://github.com/cheapbutsimilar/PickleLink/releases/latest">Download latest</a> ·
   <a href="#quick-start">Quick start</a> · <a href="#build-from-source">Build from source</a> ·
   <a href="CHANGELOG.en.md">Changelog</a>
 </p>
@@ -48,7 +48,7 @@ The setup guide in the lower-right corner walks you through granting file access
   </tr>
 </table>
 
-These screenshots were taken from upstream MuseLink before the rebrand, so they still show the MuseLink name; the layout is identical. Folders, the address, and file activity are sample data.
+These screenshots were taken from upstream MuseLink before the rebrand, so they still show the MuseLink name and the older gray theme. PickleLink now uses the official Pickle icon and a dark theme with a Pickle green accent, with a connection status badge, language switcher, and settings button in the header; the tabs and page layout are the same. Folders, the address, and file activity are sample data.
 
 ## Features
 
@@ -63,7 +63,7 @@ These screenshots were taken from upstream MuseLink before the rebrand, so they 
 
 ## Download and install
 
-Choose a Windows x64, Linux x64, or macOS Universal (Apple Silicon & Intel) build from [GitHub Releases](https://github.com/cheapbutsimilar/MuseLink/releases/latest) (Windows builds require WebView2).
+Choose a Windows x64, Linux x64, or macOS Universal (Apple Silicon & Intel) build from [GitHub Releases](https://github.com/cheapbutsimilar/PickleLink/releases/latest) (Windows builds require WebView2).
 
 | Build | Download and launch |
 | --- | --- |
@@ -198,7 +198,7 @@ The app bundle is written to `muse-connector/src-tauri/target/release/bundle/mac
 ### Fork maintenance notes
 
 - **Auto-update:** the update endpoint points at this fork's GitHub Releases (`latest.json`), but the Minisign public key in `muse-connector/src-tauri/tauri.conf.json` is still upstream MuseLink's. Before publishing releases from this fork, generate a key with `pnpm -C muse-connector tauri signer generate`, put the public key in `tauri.conf.json`, and store the private key as the repository secret `TAURI_SIGNING_PRIVATE_KEY`. In-app update installation does not work until then.
-- **Internal names:** the crate/package name (`muse-connector`), app identifier, data folders, and `MUSE_CONNECTOR_*` environment variables are unchanged for upstream compatibility. Installing PickleLink next to upstream MuseLink on the same PC makes them share settings, tokens, and data, and they cannot run at the same time.
+- **Internal names:** the crate/package name (`muse-connector`), data folder (`~/.muse-bridge`), and `MUSE_CONNECTOR_*` environment variables are unchanged for upstream compatibility and test stability. Only the app identifier is separate (`io.github.cheapbutsimilar.picklelink`), so the Windows app registration and install entry no longer overlap with upstream MuseLink. The data folder is still shared, so installing PickleLink next to upstream MuseLink on the same PC makes them share settings and tokens, and they cannot run at the same time.
 
 ## Feedback
 

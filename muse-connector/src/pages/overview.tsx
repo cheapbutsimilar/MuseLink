@@ -48,7 +48,7 @@ export default function Overview({ bridge, confirm, guideVisible, guiding, onSta
       <CardContent className="flex flex-col gap-5">
         {s.status.url ? (
           <div className="flex min-w-0 items-center gap-3">
-            <code className="flex min-h-10 min-w-0 flex-1 items-center select-text break-all rounded-md border border-input bg-transparent px-3 py-2 text-sm font-normal">{s.status.url}</code>
+            <code className="flex min-h-10 min-w-0 flex-1 items-center select-text break-all rounded-md border border-input bg-white/[0.03] px-3 py-2 font-mono text-caption font-normal">{s.status.url}</code>
             <Button
               variant="outline"
               aria-label={t("复制公网地址")}
