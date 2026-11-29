@@ -197,7 +197,7 @@ The app bundle is written to `muse-connector/src-tauri/target/release/bundle/mac
 
 ### Fork maintenance notes
 
-- **Auto-update:** the update endpoint points at this fork's GitHub Releases (`latest.json`), but the Minisign public key in `muse-connector/src-tauri/tauri.conf.json` is still upstream MuseLink's. Before publishing releases from this fork, generate a key with `pnpm -C muse-connector tauri signer generate`, put the public key in `tauri.conf.json`, and store the private key as the repository secret `TAURI_SIGNING_PRIVATE_KEY`. In-app update installation does not work until then.
+- **Auto-update:** the update endpoint points at this fork's GitHub Releases (`latest.json`), and the Minisign public key in `muse-connector/src-tauri/tauri.conf.json` is this fork's own key (public key ID `75F0A6572BEAD7C8`; upstream MuseLink's public key is no longer used). The private key is stored as the repository secret `TAURI_SIGNING_PRIVATE_KEY`. To rotate it, generate a new key pair with `pnpm -C muse-connector tauri signer generate`, put the public key in `tauri.conf.json`, replace the secret, and publish a new version; losing the private key means later in-app update signatures cannot be produced.
 - **Internal names:** the crate/package name (`muse-connector`), data folder (`~/.muse-bridge`), and `MUSE_CONNECTOR_*` environment variables are unchanged for upstream compatibility and test stability. Only the app identifier is separate (`io.github.cheapbutsimilar.picklelink`), so the Windows app registration and install entry no longer overlap with upstream MuseLink. The data folder is still shared, so installing PickleLink next to upstream MuseLink on the same PC makes them share settings and tokens, and they cannot run at the same time.
 
 ## Feedback
