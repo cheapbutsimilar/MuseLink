@@ -209,7 +209,7 @@ pnpm -C muse-connector tauri build --bundles app --config '{"bundle":{"createUpd
 
 ### 포크 유지보수 메모
 
-- **자동 업데이트:** 업데이트 확인 주소는 이 포크의 GitHub Releases(`latest.json`)를 가리키지만, `muse-connector/src-tauri/tauri.conf.json`의 Minisign 공개 키는 아직 원본 MuseLink의 것입니다. 이 포크에서 릴리스를 배포하려면 `pnpm -C muse-connector tauri signer generate`로 새 키를 만들어 공개 키를 `tauri.conf.json`에 넣고, 개인 키를 저장소 Secret `TAURI_SIGNING_PRIVATE_KEY`에 등록해야 합니다. 그 전까지 앱 내 업데이트 설치는 동작하지 않습니다.
+- **자동 업데이트:** 업데이트 확인 주소는 이 포크의 GitHub Releases(`latest.json`)를 가리키고, `muse-connector/src-tauri/tauri.conf.json`의 Minisign 공개 키도 이 포크 자체 키(공개 키 ID `75F0A6572BEAD7C8`, 원본 MuseLink 공개 키는 더 이상 사용하지 않음)로 교체되어 있습니다. 개인 키는 저장소 Secret `TAURI_SIGNING_PRIVATE_KEY`에 있으며, 키를 다시 만들 때는 `pnpm -C muse-connector tauri signer generate`로 새 키 쌍을 만들어 공개 키를 `tauri.conf.json`에 넣고 개인 키를 같은 Secret에 다시 등록한 뒤 새 버전을 게시해야 합니다. 개인 키를 잃으면 이후 버전의 앱 내 업데이트 서명을 만들 수 없습니다.
 - **내부 이름:** 크레이트/패키지 이름(`muse-connector`), 데이터 폴더(`~/.muse-bridge`), `MUSE_CONNECTOR_*` 환경 변수는 원본과의 호환과 테스트 안정성을 위해 그대로 둡니다. 앱 식별자만 `io.github.cheapbutsimilar.picklelink`로 분리해, Windows 앱 등록·설치 항목이 원본 MuseLink와 겹치지 않습니다.
 
 ## 피드백

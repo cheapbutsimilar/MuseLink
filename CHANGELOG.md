@@ -14,7 +14,8 @@
 - **韩语界面**：界面、托盘菜单、窗口标题与原生对话框新增完整韩语（`ko`）翻译。未保存语言时默认使用韩语；仍可在「设置 → 常规」切换 English、简体中文与日本語。韩语界面下内嵌更新日志回退为英文。
 - **Pickle 接入说明**：「连接」页的「复制接入说明」现在复制面向 Pickle 聊天的说明：设备名称、隧道 HTTPS 地址、`<PICKLELINK_TOKEN>` 占位符与令牌使用规则（说明中不包含令牌本身）、接口摘要，以及可直接运行的 `curl` / Python 示例。改名说明也按相同方式重写。
 - **新增 `GET /agent/v1/health` 接口**：与其他 `/agent/v1` 接口一样使用专用令牌鉴权，返回 `ok`、`service`、`version` 以及搜索、读取、写入是否已授权，不暴露目录别名或路径。
-- **更新源与链接**：更新检查、发布页链接与同步更新日志改为指向本分支仓库，避免 PickleLink 被上游 MuseLink 的发布版本覆盖。内置 Minisign 公钥仍为上游公钥；在本分支使用自己的密钥签名发布之前，应用内更新安装不可用。
+- **更新源与链接**：更新检查、发布页链接与同步更新日志改为指向本分支仓库，避免 PickleLink 被上游 MuseLink 的发布版本覆盖。
+- **自用更新签名密钥**：`muse-connector/src-tauri/tauri.conf.json` 的 Minisign 公钥由上游 MuseLink 的公钥换成本分支自建的密钥对（公钥 ID `75F0A6572BEAD7C8`），私钥保存在仓库 Secret `TAURI_SIGNING_PRIVATE_KEY` 中。从 `v0.3.1` 起，本分支的发布包由该密钥签名，应用内更新验签因此可用。
 - **文档**：`README.md` 改为韩语主文档，`README.en.md`、`README.zh-CN.md` 与 `README.ja.md` 同步更新为 PickleLink，并注明原 MIT 许可项目的来源。
 
 ### 安全与稳定性加固
