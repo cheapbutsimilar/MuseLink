@@ -17,6 +17,9 @@
 - **更新源与链接**：更新检查、发布页链接与同步更新日志改为指向本分支仓库，避免 PickleLink 被上游 MuseLink 的发布版本覆盖。
 - **自用更新签名密钥**：`muse-connector/src-tauri/tauri.conf.json` 的 Minisign 公钥由上游 MuseLink 的公钥换成本分支自建的密钥对（公钥 ID `75F0A6572BEAD7C8`），私钥保存在仓库 Secret `TAURI_SIGNING_PRIVATE_KEY` 中。从 `v0.3.1` 起，本分支的发布包由该密钥签名，应用内更新验签因此可用。
 - **文档**：`README.md` 改为韩语主文档，`README.en.md`、`README.zh-CN.md` 与 `README.ja.md` 同步更新为 PickleLink，并注明原 MIT 许可项目的来源。
+- **Cloudflare Quick Tunnel（测试连接）**：新增免注册、免域名的第三种连接方式 `cloudflare_quick`（`cloudflared tunnel --url`）。默认仍是 Tailscale Funnel；开启后从 cloudflared 输出解析 `https://*.trycloudflare.com` 地址写入隧道状态，暂停、停止与退出时清理 `cloudflared` 子进程，开发模式保持模拟行为。设置页与首次配置指引提示「应用或电脑重启后地址会变，需要把新地址再告诉 Pickle」。
+- **Funnel 授权不再卡住**：读取 `tailscale funnel` 输出中的官方启用链接（取不到时退回 Tailscale 管理台的 Funnel 设置页），在首次配置指引里直接给出「打开授权页 → 启用 Funnel → 回到应用重试」三步按钮，并在旁边提供「现在不设置，直接用测试连接」一键切到 Quick Tunnel。
+- **界面**：`ProviderKind` 增加测试连接选项后，韩语 / English / 简体中文 / 日本語 四语文案同步补齐；新增 Quick Tunnel 地址解析、Funnel 链接解析与状态观察的单元测试。
 
 ### 安全与稳定性加固
 - **扩大默认读取保护范围**：`.npmrc`、`.pypirc` 由仅写保护升级为读 / 搜索 / 写全面保护；新增对 `.docker`、`.kube`、`.azure`、gcloud 凭证目录以及各平台浏览器凭证库的默认保护（Windows：Chrome / Edge 的 `User Data` 与 Firefox 的 `Profiles`；macOS：Application Support 下的 Chrome / Edge / Firefox，配合既有 `~/Library/Keychains` 保护；Linux：`google-chrome` / `chromium` / `microsoft-edge` 与 `.mozilla/firefox`），避免磁盘授权或主目录授权时令牌与登录数据被读取。

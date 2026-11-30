@@ -505,6 +505,8 @@ impl ServiceController {
             api_port: port,
             public_verified: None,
             agent_public_verified: None,
+            action_url: observation.action_url,
+            funnel_authorization_required: observation.funnel_authorization_required,
         };
         let mut log_note = None;
         self.status.send_modify(|previous| {
@@ -589,7 +591,12 @@ impl ServiceController {
             {
                 return;
             }
-            if !runtime.tunnel.is_live_tailscale(runtime.actual_port)
+            // Tailscale 以外的提供方只靠隧道子进程自身状态，不走 Tailscale 探测。
+            let provider_kind = self.desktop_state().provider.kind;
+            if provider_kind != crate::profile::ProviderKind::Tailscale
+                || !runtime
+                    .tunnel
+                    .matches_owner(provider_kind, runtime.actual_port)
                 || runtime
                     .api_task
                     .as_ref()
@@ -733,11 +740,22 @@ impl ServiceController {
             }
             Err(error) => {
                 self.invalidate_tool_status();
+                // Funnel 未授权时给出可点击的启用链接，而不是只留在错误文字里。
+                let observation = if runtime.tunnel.funnel_required() {
+                    TunnelObservation::funnel_authorization(runtime.tunnel.action_url())
+                } else {
+                    Default::default()
+                };
+                let note = if observation.note.is_empty() {
+                    format!("本地 API 正常，隧道不可用：{error}")
+                } else {
+                    observation.note.clone()
+                };
                 self.publish(
                     Health::Degraded,
                     true,
-                    Default::default(),
-                    format!("本地 API 正常，隧道不可用：{error}"),
+                    observation,
+                    note,
                     runtime.actual_port,
                 );
                 Err(error)

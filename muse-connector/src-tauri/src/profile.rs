@@ -17,13 +17,22 @@ pub struct RuntimeProfile {
     pub onboarding_qa: bool,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, Default)]
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq, Default)]
 #[serde(rename_all = "snake_case")]
 pub enum ProviderKind {
+    /// 固定地址、无需自备域名的推荐方式（需要 Tailscale 登录与 Funnel 授权）。
     #[default]
-    #[serde(alias = "cloudflare_quick")]
     Tailscale,
+    /// Cloudflare Quick Tunnel：免注册、免域名的测试连接，重启后会换新地址。
+    CloudflareQuick,
     CloudflareNamed,
+}
+
+impl ProviderKind {
+    /// 需要本机安装 `cloudflared` 的方式。
+    pub fn uses_cloudflared(self) -> bool {
+        matches!(self, Self::CloudflareQuick | Self::CloudflareNamed)
+    }
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, Default, PartialEq, Eq)]
@@ -377,9 +386,38 @@ mod tests {
         .unwrap();
         let legacy = profile.load_desktop().unwrap();
         assert!(!legacy.close_to_tray);
-        assert_eq!(legacy.provider.kind, ProviderKind::Tailscale);
+        // 旧版本把 `cloudflare_quick` 兼容映射到 Tailscale；现在它是真正的测试隧道方式。
+        assert_eq!(legacy.provider.kind, ProviderKind::CloudflareQuick);
         std::fs::remove_file(profile.state_path()).unwrap();
         std::fs::remove_dir(home).unwrap();
+    }
+
+    #[test]
+    fn provider_kind_defaults_to_tailscale_and_round_trips_quick_tunnel() {
+        assert_eq!(ProviderKind::default(), ProviderKind::Tailscale);
+        assert_eq!(
+            serde_json::to_string(&ProviderSettings::default()).unwrap(),
+            r#"{"kind":"tailscale","tunnel_id":"","hostname":""}"#
+        );
+        let quick = ProviderSettings {
+            kind: ProviderKind::CloudflareQuick,
+            tunnel_id: String::new(),
+            hostname: String::new(),
+        };
+        let encoded = serde_json::to_string(&quick).unwrap();
+        assert_eq!(
+            encoded,
+            r#"{"kind":"cloudflare_quick","tunnel_id":"","hostname":""}"#
+        );
+        let decoded: ProviderSettings = serde_json::from_str(&encoded).unwrap();
+        assert_eq!(decoded.kind, ProviderKind::CloudflareQuick);
+        assert!(!ProviderKind::Tailscale.uses_cloudflared());
+        assert!(ProviderKind::CloudflareQuick.uses_cloudflared());
+        assert!(ProviderKind::CloudflareNamed.uses_cloudflared());
+        // 缺少 kind 的旧状态仍保持默认的 Tailscale。
+        let missing: ProviderSettings =
+            serde_json::from_str(r#"{"hostname":"x.example.com"}"#).unwrap();
+        assert_eq!(missing.kind, ProviderKind::Tailscale);
     }
 
     #[test]

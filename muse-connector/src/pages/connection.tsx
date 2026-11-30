@@ -141,6 +141,9 @@ export default function Connection({
         </div>
         <CardDescription>{t("当前生效：{0}", t(providerLabels[current.kind]))}{current.kind === "cloudflare_named" ? " · " + current.hostname : ""}</CardDescription>
       </CardHeader>
+      {current.kind === "cloudflare_quick" && !dirty ? <CardContent className="pt-0">
+        <p className="text-caption text-muted-foreground">{t("测试连接：不用注册，也不用域名。重启应用或电脑后地址会变，记得到 Pickle 里换成新地址。")}</p>
+      </CardContent> : null}
       <CardContent><form noValidate className="flex flex-col gap-5" onSubmit={event => {
         event.preventDefault();
         if (!dirty || busy || (!installed && !development)) return;
@@ -161,8 +164,11 @@ export default function Connection({
               <SelectTrigger id="provider" className="w-full"><SelectValue /></SelectTrigger>
               <SelectContent><SelectGroup>{Object.entries(providerLabels).map(([value, label]) => <SelectItem value={value} key={value}>{t(label)}</SelectItem>)}</SelectGroup></SelectContent>
             </Select>
-            {!development ? <FieldDescription>{draft.kind === "tailscale" ? t("需要 Tailscale 已登录，并具备 Funnel 授权。") : t("需要 Cloudflare 账户下的可用域名与命名隧道。")}</FieldDescription> : null}
+            {!development ? <FieldDescription>{draft.kind === "tailscale" ? t("需要 Tailscale 已登录，并具备 Funnel 授权。") : draft.kind === "cloudflare_quick" ? t("需要 cloudflared；不用注册也不用域名，适合先试一下。") : t("需要 Cloudflare 账户下的可用域名与命名隧道。")}</FieldDescription> : null}
           </Field>
+          {draft.kind === "cloudflare_quick" ? <Notice title={t("测试连接（免注册）")}>
+            {t("不用域名或账户就能直接连上，但应用或电脑重新启动后地址会变，需要把新地址再告诉 Pickle。想长期固定地址请用 Tailscale Funnel。")}
+          </Notice> : null}
           {draft.kind === "cloudflare_named" ? <>
             <Field data-invalid={touched.tunnel_id && !!errors.tunnel_id}>
               <FieldLabel htmlFor="tunnel-id">{t("隧道 ID 或名称")}</FieldLabel>

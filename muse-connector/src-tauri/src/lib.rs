@@ -456,6 +456,21 @@ async fn restore_legacy(state: tauri::State<'_, Services>) -> Result<(), String>
     Ok(())
 }
 #[tauri::command]
+fn open_funnel_url(url: String, app: tauri::AppHandle) -> Result<(), String> {
+    // 只允许打开 Tailscale 自己的页面：链接来自外部命令输出，不能当作任意跳转。
+    let parsed = reqwest::Url::parse(url.trim()).map_err(|_| "授权链接无效".to_string())?;
+    if parsed.scheme() != "https" || parsed.username() != "" || parsed.password().is_some() {
+        return Err("只允许打开 https 授权链接".into());
+    }
+    let host = parsed.host_str().unwrap_or("");
+    if host != "tailscale.com" && !host.ends_with(".tailscale.com") {
+        return Err("只允许打开 Tailscale 管理页面".into());
+    }
+    app.opener()
+        .open_url(parsed.as_str(), None::<&str>)
+        .map_err(|_| "无法打开授权页面".into())
+}
+#[tauri::command]
 fn open_tool_setup(tool: String, app: tauri::AppHandle) -> Result<(), String> {
     let url = match tool.as_str() {
         "tailscale" => {
@@ -861,6 +876,7 @@ pub fn run() {
             takeover_legacy,
             restore_legacy,
             open_tool_setup,
+            open_funnel_url,
             cloudflare_action,
             test_public_connection,
             updater::check_updates,

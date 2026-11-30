@@ -32,6 +32,11 @@ export function providerToolAvailable(snapshot: Snapshot) {
     ? snapshot.dependencies.tailscale : snapshot.dependencies.cloudflared;
 }
 
+/** 测试隧道每次都拿到新地址，需要提醒用户把新地址重新告诉 Pickle。 */
+export function providerAddressIsTemporary(kind: Snapshot["desktop"]["provider"]["kind"]) {
+  return kind === "cloudflare_quick";
+}
+
 export function publicAddress(snapshot: Snapshot) {
   const { api_up, funnel_up, url } = snapshot.status;
   if (snapshot.profile === "development" || !api_up || !funnel_up || !url) return null;
