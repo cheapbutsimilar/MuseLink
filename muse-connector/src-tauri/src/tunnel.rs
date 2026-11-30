@@ -88,8 +88,14 @@ impl TunnelObservation {
     }
 }
 
-/// Tailscale 管理台的 Funnel 设置页；拿不到更精确的官方链接时作为兜底。
-pub const FUNNEL_ADMIN_URL: &str = "https://login.tailscale.com/admin/settings/funnel";
+/// Tailscale 管理台的「功能」页，可在这里为整个 tailnet 打开 Funnel；
+/// 拿不到 CLI 输出的节点级授权链接时作为兜底。管理台并不存在
+/// `/admin/settings/funnel` 页面，用它兜底会落到 404。
+pub const FUNNEL_ADMIN_URL: &str = "https://login.tailscale.com/admin/settings/features";
+/// 管理台的 DNS 页：Funnel 需要先为 tailnet 启用 HTTPS 证书。
+pub const HTTPS_ADMIN_URL: &str = "https://login.tailscale.com/admin/dns";
+/// 管理台的机器页：需要逐台编辑节点或调整 ACL 时的入口。
+pub const MACHINES_ADMIN_URL: &str = "https://login.tailscale.com/admin/machines";
 
 fn host_of(url: &str) -> &str {
     url.trim_start_matches("https://")
@@ -98,10 +104,54 @@ fn host_of(url: &str) -> &str {
         .unwrap_or("")
 }
 
+/// 去掉终端颜色与光标控制序列：CLI 在 Windows 上输出链接时可能夹带 ANSI 转义，
+/// 直接拼进 URL 会让浏览器打开一个带控制字符的 404 地址。
+pub(crate) fn strip_ansi(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    let mut chars = text.chars().peekable();
+    while let Some(c) = chars.next() {
+        if c != '\u{1b}' {
+            out.push(c);
+            continue;
+        }
+        match chars.peek() {
+            // CSI：ESC [ 参数 终止字节(0x40..=0x7e)
+            Some('[') => {
+                chars.next();
+                for next in chars.by_ref() {
+                    if ('\u{40}'..='\u{7e}').contains(&next) {
+                        break;
+                    }
+                }
+            }
+            // OSC：ESC ] ... BEL 或 ESC \\
+            Some(']') => {
+                chars.next();
+                while let Some(next) = chars.next() {
+                    if next == '\u{7}' {
+                        break;
+                    }
+                    if next == '\u{1b}' {
+                        if chars.peek() == Some(&'\\') {
+                            chars.next();
+                        }
+                        break;
+                    }
+                }
+            }
+            _ => {
+                // 单字符转义：只丢掉 ESC 本身。
+            }
+        }
+    }
+    out
+}
+
 /// 从任意 CLI 输出里取出 `https://` 链接，去掉尾部标点与框线。
 fn urls_in(text: &str) -> Vec<String> {
+    let cleaned = strip_ansi(text);
     let mut found = vec![];
-    for token in text.split(|c: char| {
+    for token in cleaned.split(|c: char| {
         c.is_whitespace()
             || matches!(
                 c,
@@ -141,12 +191,56 @@ pub(crate) fn find_quick_tunnel_url(text: &str) -> Option<String> {
     None
 }
 
+/// 校验 Tailscale 管理端链接，返回可以安全打开的规范地址。
+///
+/// 只接受两种形式：CLI 打印的节点级授权短链
+/// `https://login.tailscale.com/f/funnel?node=<节点ID>`（`node` 必须是字母数字，
+/// 空值或夹带控制字符会让管理台回 404），以及确实存在的管理台页面。
+pub(crate) fn normalize_funnel_url(raw: &str) -> Option<String> {
+    let url = reqwest::Url::parse(raw.trim()).ok()?;
+    if url.scheme() != "https" || !url.username().is_empty() || url.password().is_some() {
+        return None;
+    }
+    let host = url.host_str()?;
+    if host != "tailscale.com" && !host.ends_with(".tailscale.com") {
+        return None;
+    }
+    if url.path() == "/f/funnel" {
+        let mut nodes = url
+            .query_pairs()
+            .filter(|(key, _)| key == "node")
+            .map(|(_, value)| value.into_owned());
+        let node = nodes.next()?;
+        let valid =
+            (4..=64).contains(&node.len()) && node.chars().all(|c| c.is_ascii_alphanumeric());
+        if !valid || nodes.next().is_some() {
+            return None;
+        }
+        return Some(format!("https://login.tailscale.com/f/funnel?node={node}"));
+    }
+    match url.path() {
+        "/admin/settings/features" => Some(FUNNEL_ADMIN_URL.to_owned()),
+        "/admin/dns" => Some(HTTPS_ADMIN_URL.to_owned()),
+        "/admin/machines" => Some(MACHINES_ADMIN_URL.to_owned()),
+        _ => None,
+    }
+}
+
 /// Tailscale 在 Funnel 未授权时打印的官方启用链接。
+///
+/// 优先取节点级短链；只有确实存在的管理台页面才作为备选，
+/// 其他 tailscale.com 页面（帮助文档等）不当作授权页。
 pub(crate) fn funnel_enable_url(text: &str) -> Option<String> {
-    urls_in(text).into_iter().find(|url| {
-        let host = host_of(url);
-        host == "tailscale.com" || host.ends_with(".tailscale.com")
-    })
+    let text = strip_ansi(text);
+    let urls = urls_in(&text);
+    urls.iter()
+        .filter_map(|url| normalize_funnel_url(url))
+        .find(|url| url.contains("/f/funnel"))
+        .or_else(|| {
+            urls.iter()
+                .filter_map(|url| normalize_funnel_url(url))
+                .next()
+        })
 }
 
 /// Tailscale 在等待用户在管理台开通 Funnel 时会停在提示上，可以据此提前结束等待。
@@ -457,8 +551,8 @@ impl TunnelManager {
         }
         match settings.kind {
             ProviderKind::Tailscale => {
-                let exe = discover_executable(&exe_file_name("tailscale"))
-                    .ok_or("未检测到 Tailscale，请先安装并登录")?;
+                let exe =
+                    discover_executable(&exe_file_name("tailscale")).ok_or("尚未安装 Tailscale")?;
                 let status = run_cli_capture(&exe, &["funnel", "status", "--json"]).await?;
                 if !status.success() {
                     return Err(self.note_funnel_block(status));
@@ -487,7 +581,7 @@ impl TunnelManager {
             }
             ProviderKind::CloudflareQuick => {
                 let exe = discover_executable(&exe_file_name("cloudflared"))
-                    .ok_or("未检测到 cloudflared，请先安装")?;
+                    .ok_or("尚未安装 cloudflared")?;
                 if self.child.is_some() {
                     self.stop_child().await;
                 }
@@ -534,7 +628,7 @@ impl TunnelManager {
             }
             ProviderKind::CloudflareNamed => {
                 let exe = discover_executable(&exe_file_name("cloudflared"))
-                    .ok_or("未检测到 cloudflared，请先安装")?;
+                    .ok_or("尚未安装 cloudflared")?;
                 validate_provider(settings)?;
                 let mut cmd = command(&exe);
                 cmd.arg("tunnel").arg("--no-autoupdate").args([
@@ -631,7 +725,7 @@ impl TunnelManager {
             return Ok(TunnelObservation::simulated(self.owned));
         }
         match self.current.kind {
-            ProviderKind::Tailscale => observe_tailscale(self.port).await,
+            ProviderKind::Tailscale => observe_tailscale(self.port, self.funnel_url.as_deref()).await,
             ProviderKind::CloudflareQuick => {
                 let running = match self.child.as_mut() {
                     Some(child) => child
@@ -712,8 +806,11 @@ impl TunnelManager {
     }
 }
 
-pub(crate) async fn observe_tailscale(port: u16) -> Result<TunnelObservation, String> {
-    let exe = discover_executable(&exe_file_name("tailscale")).ok_or("未安装 Tailscale")?;
+pub(crate) async fn observe_tailscale(
+    port: u16,
+    known_funnel_url: Option<&str>,
+) -> Result<TunnelObservation, String> {
+    let exe = discover_executable(&exe_file_name("tailscale")).ok_or("尚未安装 Tailscale")?;
     let raw = run_cli(&exe, &["funnel", "status", "--json"]).await?;
     let cfg: Value = serde_json::from_str(&raw).map_err(|_| "Tailscale 状态未知：配置解析失败")?;
     let configured = has_mapping(&cfg, port);
@@ -741,7 +838,12 @@ pub(crate) async fn observe_tailscale(port: u16) -> Result<TunnelObservation, St
         } else {
             "隧道已配置；公网来源尚未验证".into()
         },
-        action_url: blocked.then(|| FUNNEL_ADMIN_URL.to_owned()),
+        // 优先沿用启动失败时 CLI 给出的节点级授权链接，之后才退回管理台页面。
+        action_url: blocked.then(|| {
+            known_funnel_url
+                .and_then(normalize_funnel_url)
+                .unwrap_or_else(|| FUNNEL_ADMIN_URL.to_owned())
+        }),
         funnel_authorization_required: blocked,
     })
 }
@@ -944,16 +1046,118 @@ mod tests {
     }
     #[test]
     fn funnel_enable_link_is_read_from_tailscale_error() {
-        let text = "Funnel is not enabled on your tailnet.\n\nTo enable Funnel, visit:\n\n  https://login.tailscale.com/f/funnel?node=nXyZ\n";
+        let text = "Funnel is not enabled on your tailnet.\n\nTo enable Funnel, visit:\n\n  https://login.tailscale.com/f/funnel?node=nXyZ1234\n";
         assert_eq!(
             funnel_enable_url(text).as_deref(),
-            Some("https://login.tailscale.com/f/funnel?node=nXyZ")
+            Some("https://login.tailscale.com/f/funnel?node=nXyZ1234")
         );
+        // 终端颜色码不应该被拼进链接。
+        let colored = "To give access to this node visit:\n\u{1b}[36mhttps://login.tailscale.com/f/funnel?node=nsKGo6k9ZF11CNTRL\u{1b}[0m\n";
         assert_eq!(
-            funnel_enable_url("See https://tailscale.com/kb/1153/enabling-https.").as_deref(),
-            Some("https://tailscale.com/kb/1153/enabling-https")
+            funnel_enable_url(colored).as_deref(),
+            Some("https://login.tailscale.com/f/funnel?node=nsKGo6k9ZF11CNTRL")
+        );
+        // 帮助文档不是授权页；取不到授权链接时交给固定的管理台兜底。
+        assert_eq!(
+            funnel_enable_url("See https://tailscale.com/kb/1153/enabling-https."),
+            None
         );
         assert_eq!(funnel_enable_url("https://example.com/help"), None);
+    }
+    #[test]
+    fn funnel_links_are_validated_before_opening() {
+        assert_eq!(
+            normalize_funnel_url("https://login.tailscale.com/f/funnel?node=nAbC1234").as_deref(),
+            Some("https://login.tailscale.com/f/funnel?node=nAbC1234")
+        );
+        // 空 node、重复 node、非法字符、非 https 与外部域名都不应被打开。
+        assert_eq!(
+            normalize_funnel_url("https://login.tailscale.com/f/funnel"),
+            None
+        );
+        assert_eq!(
+            normalize_funnel_url("https://login.tailscale.com/f/funnel?node="),
+            None
+        );
+        assert_eq!(
+            normalize_funnel_url("https://login.tailscale.com/f/funnel?node=nXyZ&node=nAbC"),
+            None
+        );
+        assert_eq!(
+            normalize_funnel_url("https://login.tailscale.com/f/funnel?node=n%00xy"),
+            None
+        );
+        assert_eq!(
+            normalize_funnel_url("http://login.tailscale.com/f/funnel?node=nXyZ1234"),
+            None
+        );
+        assert_eq!(
+            normalize_funnel_url("https://example.com/f/funnel?node=nXyZ1234"),
+            None
+        );
+        // 管理台页面：功能（Funnel 开关）、DNS（HTTPS 证书）、机器页可用，
+        // 而 `/admin/settings/funnel` 并不存在，会回到 404。
+        assert_eq!(
+            normalize_funnel_url(FUNNEL_ADMIN_URL).as_deref(),
+            Some(FUNNEL_ADMIN_URL)
+        );
+        assert_eq!(
+            normalize_funnel_url(HTTPS_ADMIN_URL).as_deref(),
+            Some(HTTPS_ADMIN_URL)
+        );
+        assert_eq!(
+            normalize_funnel_url(MACHINES_ADMIN_URL).as_deref(),
+            Some(MACHINES_ADMIN_URL)
+        );
+        assert_eq!(
+            normalize_funnel_url("https://login.tailscale.com/admin/settings/funnel"),
+            None
+        );
+    }
+    #[test]
+    fn funnel_admin_fallback_targets_an_existing_page() {
+        assert_eq!(
+            FUNNEL_ADMIN_URL,
+            "https://login.tailscale.com/admin/settings/features"
+        );
+        assert_eq!(HTTPS_ADMIN_URL, "https://login.tailscale.com/admin/dns");
+    }
+    #[test]
+    fn ansi_sequences_are_stripped_before_parsing_urls() {
+        let raw =
+            "\u{1b}[1mWARN\u{1b}[0m https://login.tailscale.com/f/funnel?node=nAbC1234\u{1b}[0m\r";
+        assert_eq!(
+            strip_ansi(raw),
+            "WARN https://login.tailscale.com/f/funnel?node=nAbC1234\r"
+        );
+        assert_eq!(
+            find_quick_tunnel_url(
+                "\u{1b}[32mhttps://early-plum-lamp-vegas.trycloudflare.com\u{1b}[0m"
+            )
+            .as_deref(),
+            Some("https://early-plum-lamp-vegas.trycloudflare.com")
+        );
+    }
+    #[test]
+    fn blocked_mapping_uses_the_known_node_link_before_the_fallback() {
+        // observe_tailscale 的选择逻辑：已知节点链接 > 管理台页面。
+        let known = "https://login.tailscale.com/f/funnel?node=nAbC1234";
+        let chosen = Some(known)
+            .and_then(normalize_funnel_url)
+            .unwrap_or_else(|| FUNNEL_ADMIN_URL.to_owned());
+        assert_eq!(chosen, known);
+        assert_eq!(
+            None::<&str>
+                .and_then(normalize_funnel_url)
+                .unwrap_or_else(|| FUNNEL_ADMIN_URL.to_owned()),
+            FUNNEL_ADMIN_URL
+        );
+        assert_eq!(
+            Some("https://login.tailscale.com/admin/settings/funnel")
+                .and_then(normalize_funnel_url)
+                .unwrap_or_else(|| FUNNEL_ADMIN_URL.to_owned()),
+            FUNNEL_ADMIN_URL
+        );
     }
     #[test]
     fn funnel_permission_failures_are_detected() {

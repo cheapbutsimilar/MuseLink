@@ -1,6 +1,6 @@
 import { useLanguage, type Translate } from "@/lib/i18n";
 import { useEffect, useRef, useState } from "react";
-import { ExternalLink, RefreshCw, Save } from "lucide-react";
+import { Download, ExternalLink, RefreshCw, Save } from "lucide-react";
 import { toast } from "sonner";
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -57,6 +57,7 @@ export default function Connection({
   const tunnelInput = useRef<HTMLInputElement>(null);
   const hostnameInput = useRef<HTMLInputElement>(null);
   const [tunnels, setTunnels] = useState<Array<{ id: string; name: string }>>([]);
+  const [installing, setInstalling] = useState(false);
   const [newName, setNewName] = useState("");
   const [authorized, setAuthorized] = useState(false);
   const [routed, setRouted] = useState(false);
@@ -75,6 +76,15 @@ export default function Connection({
   const valid = !errors.tunnel_id && !errors.hostname;
   const command = async (action: string, extra?: Record<string, string>) => run<{ message?: string; tunnels?: Array<{ id: string; name: string }> }>(t("正在处理 Cloudflare 操作"), "cloudflare_action", { action, ...extra });
   const refreshTunnels = async () => { const result = await command("list"); if (result.ok) { setTunnels(result.data.tunnels ?? []); setAuthorized(true); } };
+  const installCloudflared = async () => {
+    setInstalling(true);
+    try {
+      // 安装后 run() 会重新读取快照，「未检测到所需工具」随之消失。
+      await run(t("正在安装 cloudflared"), "install_tool", { tool: "cloudflared" }, t("cloudflared 已安装"));
+    } finally {
+      setInstalling(false);
+    }
+  };
 
   const statusHint = dirty
     ? !installed && !development
@@ -189,10 +199,16 @@ export default function Connection({
             <Save data-icon="inline-start" />
             {s.desktop.desired_enabled ? t("应用并切换") : t("应用更改")}
           </Button>
+          {!installed && needsCloudflare && s.platform === "windows" ? (
+            <Button type="button" variant="outline" disabled={!!busy || installing} onClick={() => void installCloudflared()}>
+              <Download data-icon="inline-start" />
+              {installing ? t("正在安装 cloudflared") : t("自动安装（winget）")}
+            </Button>
+          ) : null}
           {!guiding || dirty ? (
             <Button type="button" variant="ghost" disabled={!!busy} onClick={() => void run(t("正在打开工具说明"), "open_tool_setup", { tool: needsCloudflare ? "cloudflared" : installed ? "tailscale_login" : "tailscale" })}>
               <ExternalLink data-icon="inline-start" />
-              {installed ? t("登录帮助") : t("安装与登录")}
+              {installed ? t("登录帮助") : needsCloudflare ? t("官方下载页面") : t("安装与登录")}
             </Button>
           ) : null}
           {dirty ? (
