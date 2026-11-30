@@ -4,7 +4,7 @@
 
 This changelog tracks feature updates, security hardening, and bug fixes for PickleLink (a fork of [Aenvo/MuseLink](https://github.com/Aenvo/MuseLink); entries up to v0.3.1 are upstream MuseLink history), kept in sync with repository pushes and releases.
 
-## [Unreleased]
+## [v0.3.2] - 2026-11-30
 
 ### PickleLink fork
 - **Rebranded for Pickle**: The app, window title, tray, installer names, and all UI copy now read PickleLink / Pickle. Internal names (crate and package `muse-connector`, executable name, the `~/.muse-bridge` data folder, `MUSE_CONNECTOR_*` variables) are unchanged for compatibility with upstream MuseLink; the app identifier is now separate (see the next entry).

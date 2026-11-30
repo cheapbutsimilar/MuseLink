@@ -4,7 +4,7 @@
 
 本文件记录 PickleLink / Pickle连接器（基于 [Aenvo/MuseLink](https://github.com/Aenvo/MuseLink) 的分支，v0.3.1 及更早条目为上游 MuseLink 的历史记录）的功能更新、安全加固与问题修复，随版本发布与推送同步维护。
 
-## [Unreleased]
+## [v0.3.2] - 2026-11-30
 
 ### PickleLink 分支
 - **面向 Pickle 的改名**：应用名称、窗口标题、托盘、安装包名称与全部界面文案改为 PickleLink / Pickle。为保持与上游 MuseLink 兼容，内部名称（crate 与包名 `muse-connector`、可执行文件名、数据目录 `~/.muse-bridge`、`MUSE_CONNECTOR_*` 变量）保持不变；应用标识已单独拆分，见下一条。
