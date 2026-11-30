@@ -27,6 +27,12 @@
 
 ![PickleLink overview showing connection status, the public endpoint, and file activity](assets/readme/en/overview.png)
 
+<p align="center">
+  <img src="assets/readme/en/demo.gif" alt="Demo switching from the Tailscale Funnel authorization prompt to the test connection and getting a public address" width="1000">
+</p>
+
+<p align="center"><sub><b>Connection demo</b> — the three-step Funnel authorization prompt, switching to the sign-up-free test connection, and the resulting public address.</sub></p>
+
 ## App preview
 
 The setup guide in the lower-right corner walks you through granting file access, preparing a public connection, connecting Pickle, and testing it for the first time. Return to **File Access** to adjust authorized folders or drives and toggle local command execution, copy connection instructions and the dedicated token under **Connection**, or manage the local file index, logs, and token under **Settings → Data**.

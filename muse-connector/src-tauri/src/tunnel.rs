@@ -725,7 +725,9 @@ impl TunnelManager {
             return Ok(TunnelObservation::simulated(self.owned));
         }
         match self.current.kind {
-            ProviderKind::Tailscale => observe_tailscale(self.port, self.funnel_url.as_deref()).await,
+            ProviderKind::Tailscale => {
+                observe_tailscale(self.port, self.funnel_url.as_deref()).await
+            }
             ProviderKind::CloudflareQuick => {
                 let running = match self.child.as_mut() {
                     Some(child) => child

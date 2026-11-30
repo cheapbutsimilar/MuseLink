@@ -27,6 +27,12 @@
 
 ![Pickle连接器概览页，显示连接状态、公网入口和文件访问趋势](assets/readme/zh-cn/overview.png)
 
+<p align="center">
+  <img src="assets/readme/zh-cn/demo.gif" alt="从 Tailscale Funnel 授权提示切换到测试连接并取得公网地址的流程" width="1000">
+</p>
+
+<p align="center"><sub><b>连接流程演示</b> — Funnel 未授权时的三步提示 → 切换到免注册、免域名的测试连接 → 确认公网地址。</sub></p>
+
 ## 界面预览
 
 右下角的配置指引会带你完成文件授权、准备公网连接、接入 Pickle 和首次试用。之后可以在「文件权限」调整目录或磁盘并按需开关本机命令执行，在「连接」复制接入说明与专用令牌，或在「设置 → 数据」管理本机文件索引、日志和专用令牌。
