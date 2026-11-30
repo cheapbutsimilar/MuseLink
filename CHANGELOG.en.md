@@ -4,7 +4,7 @@
 
 This changelog tracks feature updates, security hardening, and bug fixes for PickleLink (a fork of [Aenvo/MuseLink](https://github.com/Aenvo/MuseLink); entries up to v0.3.1 are upstream MuseLink history), kept in sync with repository pushes and releases.
 
-## [Unreleased]
+## [v0.3.3] - 2026-11-30
 
 ### Fixes
 - **Connection errors no longer appear in the backend's Chinese source text**: Messages the backend builds with `format!` (for example `切换失败：未检测到 cloudflared，请先安装；原连接恢复失败，请检查运行日志`) matched no UI key and were shown verbatim. `diagnostic()` now recognizes those templates and translates nested errors recursively, and 186 backend messages gained English, Japanese, and Korean entries. `scripts/check-messages.mjs` runs during `pnpm build` and fails when a backend message has no catalog entry.
