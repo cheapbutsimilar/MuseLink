@@ -15,8 +15,9 @@ import type { DeviceNameModel } from "@/lib/use-device-name";
 import { cn } from "@/lib/utils";
 
 const steps = ["选择文件管理方式", "准备公网连接", "接入 Pickle", "确认首次试用"] as const;
-/** 拿不到 Tailscale 返回的启用链接时的兑底页。 */
-const FUNNEL_ADMIN_URL = "https://login.tailscale.com/admin/settings/funnel";
+/** 拿不到 Tailscale 返回的启用链接时的兑底页：管理台「設定 → 功能」的 Funnel 开关。
+ *  管理台没有 `/admin/settings/funnel` 页面，用它会落到 404。 */
+const FUNNEL_ADMIN_URL = "https://login.tailscale.com/admin/settings/features";
 
 type GuideProps = {
   snapshot: Snapshot;
