@@ -4,6 +4,16 @@
 
 This changelog tracks feature updates, security hardening, and bug fixes for PickleLink (a fork of [Aenvo/MuseLink](https://github.com/Aenvo/MuseLink); entries up to v0.3.1 are upstream MuseLink history), kept in sync with repository pushes and releases.
 
+## [Unreleased]
+
+### Fixes
+- **Connection errors no longer appear in the backend's Chinese source text**: Messages the backend builds with `format!` (for example `切换失败：未检测到 cloudflared，请先安装；原连接恢复失败，请检查运行日志`) matched no UI key and were shown verbatim. `diagnostic()` now recognizes those templates and translates nested errors recursively, and 186 backend messages gained English, Japanese, and Korean entries. `scripts/check-messages.mjs` runs during `pnpm build` and fails when a backend message has no catalog entry.
+- **Clear guidance and one-click install when cloudflared is missing**: Switching the connection method now checks the required CLI first. When it is missing, the app no longer saves the new provider and reports a rollback error; the setup guide shows "cloudflared is not installed" with a winget one-click install (new `install_tool` command), the official download page, and "Check again".
+- **Fixed "Open the Tailscale authorization page" landing on Not found**: The Tailscale admin console has no `/admin/settings/funnel` page, so the fallback 404'd whenever the CLI's node-level authorization link could not be read. The fallback is now the real Settings → Features page (Funnel toggle); links must pass validation (https, `tailscale.com` host, `/f/funnel` with a 4–64 character alphanumeric `node`), ANSI color codes are stripped from CLI output, and a node-level link obtained from a failed start is kept for later status polls instead of being replaced by the fallback.
+
+### Docs
+- **README connection-flow demo GIF** (Korean / English / 日本語 / 简体中文): Tailscale Funnel authorization prompt → switching to the sign-up-free test connection → the resulting public address.
+
 ## [v0.3.2] - 2026-11-30
 
 ### PickleLink fork

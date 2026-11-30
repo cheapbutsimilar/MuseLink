@@ -457,18 +457,62 @@ async fn restore_legacy(state: tauri::State<'_, Services>) -> Result<(), String>
 }
 #[tauri::command]
 fn open_funnel_url(url: String, app: tauri::AppHandle) -> Result<(), String> {
-    // 只允许打开 Tailscale 自己的页面：链接来自外部命令输出，不能当作任意跳转。
-    let parsed = reqwest::Url::parse(url.trim()).map_err(|_| "授权链接无效".to_string())?;
-    if parsed.scheme() != "https" || parsed.username() != "" || parsed.password().is_some() {
-        return Err("只允许打开 https 授权链接".into());
-    }
-    let host = parsed.host_str().unwrap_or("");
-    if host != "tailscale.com" && !host.ends_with(".tailscale.com") {
-        return Err("只允许打开 Tailscale 管理页面".into());
-    }
+    // 只允许打开 Tailscale 自己的授权页：链接来自外部命令输出，不能当作任意跳转。
+    // 同时校验页面形状：空 node 或已不存在的管理台路径（如 /admin/settings/funnel）
+    // 会让已登录的用户看到一个 404 页面。
+    let url = tunnel::normalize_funnel_url(&url).ok_or("授权链接无效".to_string())?;
     app.opener()
-        .open_url(parsed.as_str(), None::<&str>)
+        .open_url(url, None::<&str>)
         .map_err(|_| "无法打开授权页面".into())
+}
+#[tauri::command]
+async fn install_tool(tool: String, state: tauri::State<'_, Services>) -> Result<String, String> {
+    // 用户点按钮才会执行；目前只支持用 winget 安装 cloudflared。
+    if tool != "cloudflared" {
+        return Err("未知帮助入口".into());
+    }
+    if cfg!(not(windows)) {
+        return Err("此操作系统不支持自动安装，请从官方页面下载".into());
+    }
+    let mut cmd = tunnel::command(std::path::Path::new("winget"));
+    cmd.args([
+        "install",
+        "--id",
+        "Cloudflare.cloudflared",
+        "--exact",
+        "--source",
+        "winget",
+        "--accept-package-agreements",
+        "--accept-source-agreements",
+        "--disable-interactivity",
+    ])
+    .stdout(std::process::Stdio::piped())
+    .stderr(std::process::Stdio::piped());
+    let output = tokio::time::timeout(Duration::from_secs(300), cmd.output())
+        .await
+        .map_err(|_| "自动安装超时，请从官方页面下载".to_string())?
+        .map_err(|_| "无法运行 winget，请从官方页面下载".to_string())?;
+    state.invalidate_tool_status();
+    if tunnel::discover_executable("cloudflared.exe").is_some() {
+        state
+            .logs
+            .runtime_entry("info", "winget 已安装 cloudflared");
+        return Ok("cloudflared 已安装".into());
+    }
+    let stderr = tunnel::strip_ansi(&String::from_utf8_lossy(&output.stderr));
+    let detail: String = stderr
+        .lines()
+        .rev()
+        .find(|line| !line.trim().is_empty())
+        .unwrap_or("winget 未返回可执行文件")
+        .chars()
+        .take(200)
+        .collect();
+    state.logs.runtime_entry(
+        "error",
+        &format!("winget 安装 cloudflared 未完成：{detail}"),
+    );
+    Err("自动安装失败，请从官方页面下载".into())
 }
 #[tauri::command]
 fn open_tool_setup(tool: String, app: tauri::AppHandle) -> Result<(), String> {
@@ -876,6 +920,7 @@ pub fn run() {
             takeover_legacy,
             restore_legacy,
             open_tool_setup,
+            install_tool,
             open_funnel_url,
             cloudflare_action,
             test_public_connection,

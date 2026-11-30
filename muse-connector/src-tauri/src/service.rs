@@ -103,6 +103,9 @@ pub struct ServiceController {
     fresh_setup: bool,
     setup_error: RwLock<Option<String>>,
     tools: std::sync::Mutex<Option<(Instant, Value)>>,
+    /// Funnel 未授权时 CLI 打印的节点级授权链接；CLI 只在启动尝试时输出一次，
+    /// 后续状态轮询继续沿用它，避免界面上的链接退回管理台首页。
+    funnel_link: std::sync::Mutex<Option<String>>,
     run_id: String,
     port_override: Option<u16>,
     pub exiting: AtomicBool,
@@ -208,6 +211,7 @@ impl ServiceController {
             fresh_setup,
             setup_error: RwLock::new(setup_error),
             tools: std::sync::Mutex::new(None),
+            funnel_link: std::sync::Mutex::new(None),
             run_id: format!(
                 "{}-{}",
                 std::process::id(),
@@ -562,10 +566,24 @@ impl ServiceController {
             Some(if self.profile.is_development() {
                 Ok(TunnelObservation::simulated(true))
             } else {
-                observe_tailscale(port).await
+                let hint = self.funnel_link_hint();
+                observe_tailscale(port, hint.as_deref()).await
             })
         })
         .await;
+    }
+    /// Funnel 授权失败时 CLI 给出的节点级链接（没有时为空）。
+    fn funnel_link_hint(&self) -> Option<String> {
+        self.funnel_link.lock().ok().and_then(|link| link.clone())
+    }
+    fn remember_funnel_link(&self, link: Option<String>) {
+        let link = link.and_then(|url| crate::tunnel::normalize_funnel_url(&url));
+        if let Ok(mut slot) = self.funnel_link.lock() {
+            *slot = link;
+        }
+    }
+    fn forget_funnel_link(&self) {
+        self.remember_funnel_link(None);
     }
     async fn supervise_with<Fut>(&self, probe: impl FnOnce(u16) -> Fut)
     where
@@ -733,6 +751,10 @@ impl ServiceController {
                 } else {
                     Health::Degraded
                 };
+                if observation.configured && observation.online {
+                    // 入口已经就绪，之前拿到的授权链接不再需要。
+                    self.forget_funnel_link();
+                }
                 let note = observation.note.clone();
                 self.publish(health, true, observation, note, runtime.actual_port);
                 runtime.retries = 0;
@@ -742,6 +764,7 @@ impl ServiceController {
                 self.invalidate_tool_status();
                 // Funnel 未授权时给出可点击的启用链接，而不是只留在错误文字里。
                 let observation = if runtime.tunnel.funnel_required() {
+                    self.remember_funnel_link(runtime.tunnel.action_url());
                     TunnelObservation::funnel_authorization(runtime.tunnel.action_url())
                 } else {
                     Default::default()
@@ -779,6 +802,7 @@ impl ServiceController {
     async fn stop_locked(&self, runtime: &mut Runtime) -> Result<(), String> {
         self.access.cancel_search();
         self.exec.abort_all("连接已暂停");
+        self.forget_funnel_link();
         runtime.generation = runtime.generation.wrapping_add(1);
         self.publish(
             Health::Stopping,
@@ -905,6 +929,22 @@ impl ServiceController {
         if previous.provider == provider {
             return Ok(());
         }
+        // 先确认目标方式需要的工具已经安装：边改配置边失败会把正在使用的连接拆掉，
+        // 用户看到的只是一串回滚错误。
+        if !self.profile.is_development() {
+            let required = match provider.kind {
+                crate::profile::ProviderKind::Tailscale => "tailscale",
+                _ => "cloudflared",
+            };
+            if crate::tunnel::discover_executable(&format!("{required}.exe")).is_none() {
+                return Err(if required == "tailscale" {
+                    "尚未安装 Tailscale".into()
+                } else {
+                    "尚未安装 cloudflared".into()
+                });
+            }
+        }
+        self.forget_funnel_link();
         if runtime.api_task.is_some() {
             self.stop_locked(&mut runtime).await?;
         }

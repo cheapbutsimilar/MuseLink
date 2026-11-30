@@ -1,6 +1,6 @@
 import { useLanguage } from "@/lib/i18n";
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { ArrowRight, Check, ChevronDown, ChevronUp, Clipboard, Copy, ExternalLink, RefreshCw } from "lucide-react";
+import { ArrowRight, Check, ChevronDown, ChevronUp, Clipboard, Copy, Download, ExternalLink, RefreshCw } from "lucide-react";
 import type { Confirmation } from "@/components/feedback";
 import DeviceNameField from "@/components/device-name-field";
 import { Button } from "@/components/ui/button";
@@ -15,8 +15,9 @@ import type { DeviceNameModel } from "@/lib/use-device-name";
 import { cn } from "@/lib/utils";
 
 const steps = ["选择文件管理方式", "准备公网连接", "接入 Pickle", "确认首次试用"] as const;
-/** 拿不到 Tailscale 返回的启用链接时的兑底页。 */
-const FUNNEL_ADMIN_URL = "https://login.tailscale.com/admin/settings/funnel";
+/** 拿不到 Tailscale 返回的启用链接时的兑底页：管理台「設定 → 功能」的 Funnel 开关。
+ *  管理台没有 `/admin/settings/funnel` 页面，用它会落到 404。 */
+const FUNNEL_ADMIN_URL = "https://login.tailscale.com/admin/settings/features";
 
 type GuideProps = {
   snapshot: Snapshot;
@@ -59,6 +60,7 @@ export default function SetupGuide({
   const [actionError, setActionError] = useState<{ step: number; message: string } | null>(null);
   const [credentialError, setCredentialError] = useState<{ scope: string | null; message: string } | null>(null);
   const [refreshing, setRefreshing] = useState(false);
+  const [installing, setInstalling] = useState(false);
   const [showTailscaleHelp, setShowTailscaleHelp] = useState(false);
   const { desktop, status, file_access: policy, agent_token_version: tokenVersion } = snapshot;
   const trial = agentTrial(t, policy, selectedAlias);
@@ -92,6 +94,8 @@ export default function SetupGuide({
   const waiting = status.health === "Starting" || status.health === "Stopping";
   const tailscale = kind === "tailscale";
   const installed = providerToolAvailable(snapshot);
+  // 测试连接（Quick Tunnel）另需 cloudflared；当前用 Tailscale 时也要单独判断。
+  const cloudflaredReady = development || snapshot.dependencies.cloudflared === true;
   const instructions = address && deviceName.canCopy ? connectorBrief(language, address, trial.instruction, deviceName.saved, snapshot.exec_enabled) : null;
 
   useEffect(() => setCopied(null), [deviceName.saved]);
@@ -183,8 +187,23 @@ export default function SetupGuide({
       execute: async () => (await bridge.run(issue.busy, "set_agent_access", { enabled: true }, issue.done)).ok });
   };
   const openFunnel = (url: string | null) => void run(t("正在打开 Tailscale 授权页"), "open_funnel_url", { url: url ?? FUNNEL_ADMIN_URL });
+  const installTool = async (tool: "cloudflared") => {
+    setInstalling(true);
+    setActionError(null);
+    try {
+      // 安装后 run() 会重新读取快照，依赖状态随之刷新。
+      const result = await bridge.run(t("正在安装 cloudflared"), "install_tool", { tool }, t("cloudflared 已安装"));
+      if (!result.ok) setActionError({ step: active, message: result.error });
+    } finally {
+      setInstalling(false);
+    }
+  };
   const switchToQuickTunnel = async () => {
     setActionError(null);
+    if (!cloudflaredReady) {
+      setActionError({ step: active, message: "尚未安装 cloudflared" });
+      return;
+    }
     const result = await bridge.run(t("正在切换到测试连接"), "save_provider", { provider: { kind: "cloudflare_quick", tunnel_id: "", hostname: "" } });
     if (!result.ok) return;
     if (!desktop.desired_enabled) await run(t("正在连接"), "toggle_connection", { enable: true });
@@ -214,6 +233,26 @@ export default function SetupGuide({
       <SelectContent><SelectGroup>{aliases.map(name => <SelectItem key={name} value={name}>{name}</SelectItem>)}</SelectGroup></SelectContent>
     </Select>
   </Field> : null;
+
+  /** 缺少命令行工具时的安装面板：一键安装（Windows / winget）、官方下载页、重新检测。 */
+  const installPanel = (tool: "tailscale" | "cloudflared") => <div className="flex flex-col gap-2 rounded-lg border border-input p-3">
+    <p className="font-medium text-foreground">{tool === "tailscale" ? t("尚未安装 Tailscale") : t("尚未安装 cloudflared")}</p>
+    <p>{tool === "tailscale"
+      ? t("先下载安装 Tailscale for Windows，完成后重新检测。")
+      : t("不需要注册或域名。自动安装会运行 winget，需要联网，可能需要几分钟。")}</p>
+    <div className="flex flex-wrap gap-2">
+      {tool === "cloudflared" && snapshot.platform === "windows" ? <Button size="sm" disabled={busy || installing} onClick={() => void installTool("cloudflared")}>
+        <Download data-icon="inline-start" />{installing ? t("正在安装 cloudflared") : t("自动安装（winget）")}
+      </Button> : null}
+      <Button size="sm" variant="outline" disabled={busy} onClick={() => openSetup(tool)}>
+        <ExternalLink data-icon="inline-start" />{t("官方下载页面")}
+      </Button>
+      <Button size="sm" variant="ghost" disabled={busy || refreshing} onClick={() => void refreshTools()}>
+        <RefreshCw data-icon="inline-start" />{refreshing ? t("正在检测…") : t("重新检测")}
+      </Button>
+    </div>
+    <p>{t("安装完成后请重新检测。")}</p>
+  </div>;
 
   let content: ReactNode;
   let action: ReactNode;
@@ -246,6 +285,7 @@ export default function SetupGuide({
       const quick = kind === "cloudflare_quick";
       content = <>
         {readConfirmed && !desktop.desired_enabled ? <p>{t("首次试用已确认，当前连接已暂停。")}</p> : null}
+        {!installed && !development ? installPanel(tailscale ? "tailscale" : "cloudflared") : null}
         {funnelBlocked ? <>
           <p className="text-foreground">{t("Tailscale Funnel 授权还没完成，连接会停在这一步。按三步就能过：")}</p>
           <ol className="flex list-decimal flex-col gap-1 pl-4">
@@ -257,21 +297,19 @@ export default function SetupGuide({
             <Button size="sm" disabled={busy} onClick={() => openFunnel(status.action_url ?? null)}>
               <ExternalLink data-icon="inline-start" />{t("打开 Tailscale 授权页")}
             </Button>
-            <Button size="sm" variant="outline" disabled={busy} onClick={() => void switchToQuickTunnel()}>
+            <Button size="sm" variant="outline" disabled={busy || !cloudflaredReady} onClick={() => void switchToQuickTunnel()}>
               {t("现在不设置，直接用测试连接")}
             </Button>
           </div>
           {status.action_url ? <p className="break-all">{status.action_url}</p> : null}
           <p>{t("测试连接不用注册也不用域名，但重启后地址会变，需要把新地址再告诉 Pickle。")}</p>
-        </> : <p>{tailscale
-          ? installed ? t("在 Windows 托盘登录 Tailscale，按提示完成首次 Funnel 授权。") : t("先下载安装 Tailscale for Windows，完成后重新检测。")
-          : installed ? t("当前使用 {0}。开启连接后会生成公网地址。", t(providerLabels[kind])) : t("先安装 Cloudflare 的 cloudflared 工具，完成后重新检测。")}</p>}
+          {!cloudflaredReady && !development ? installPanel("cloudflared") : null}
+        </> : installed ? <p>{tailscale
+          ? t("在 Windows 托盘登录 Tailscale，按提示完成首次 Funnel 授权。")
+          : t("当前使用 {0}。开启连接后会生成公网地址。", t(providerLabels[kind]))}</p> : null}
         {quick && installed && !funnelBlocked ? <p>{t("测试连接：每个应用或电脑重启都会换地址，记得把新地址再告诉 Pickle。")}</p> : null}
         {desktop.desired_enabled && status.note !== actionError?.message ? <p className="break-words" role="status">{diagnostic(status.note)}</p> : null}
         <div className="flex flex-wrap gap-2">
-          {!installed ? <Button size="sm" variant="outline" disabled={busy || refreshing} onClick={() => void refreshTools()}>
-            <RefreshCw data-icon="inline-start" />{refreshing ? t("正在检测…") : t("重新检测")}
-          </Button> : null}
           {page !== "connection" && !tailscale ? <Button size="sm" variant="outline" onClick={() => onNavigate("connection", "provider")}>{t("查看连接设置")}</Button> : null}
         </div>
         {tailscale && installed ? <>
@@ -284,9 +322,7 @@ export default function SetupGuide({
       </>;
       action = installed ? <Button size="sm" disabled={busy || waiting} onClick={() => void run("startConnection", "toggle_connection", { enable: true })}>
         {waiting || bridge.busy === "startConnection" ? t("正在开启…") : desktop.desired_enabled ? t("重试开启连接") : t("开启连接")}
-      </Button> : <Button size="sm" disabled={busy} onClick={() => openSetup(tailscale ? "tailscale" : "cloudflared")}>
-        {tailscale ? t("下载 Tailscale") : t("下载 cloudflared")}<ExternalLink data-icon="inline-end" />
-      </Button>;
+      </Button> : null;
     }
   } else if (active === 2) {
     const copyState = copied?.text === instructions && copied.scope === scope ? copied : null;
