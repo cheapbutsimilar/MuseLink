@@ -492,8 +492,7 @@ impl TunnelManager {
             return output.error_summary();
         }
         self.funnel_required = true;
-        self.funnel_url =
-            Some(funnel_enable_url(&text).unwrap_or_else(|| FUNNEL_ADMIN_URL.into()));
+        self.funnel_url = Some(funnel_enable_url(&text).unwrap_or_else(|| FUNNEL_ADMIN_URL.into()));
         "Funnel 未启用：请在 Tailscale 管理台启用 Funnel，或改用测试连接".into()
     }
     async fn stop_child(&mut self) {
