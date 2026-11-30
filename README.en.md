@@ -57,7 +57,7 @@ These screenshots come from PickleLink itself running in English, with the offic
 | File permissions | Authorize selected folders and their subfolders, or choose from local fixed drives, with built-in protection for credentials and sensitive system paths. |
 | Local file tools | Let Pickle search by file name, list folders, read files, and write or create folders when needed. |
 | Controlled command execution | Off by default; when enabled, lets Pickle run developer tools and controlled PowerShell/cmd inside authorized project subfolders under a per-workspace Windows write-restricted sandbox and 3-tier local approval dialog. |
-| Public connection | Use Tailscale Funnel by default, or choose a Cloudflare named tunnel with your own domain. |
+| Public connection | Tailscale Funnel (fixed address, recommended) by default, plus a Cloudflare quick tunnel that needs no sign-up or domain for a quick test, and a Cloudflare named tunnel with your own domain. Quick tunnel addresses change every time the app restarts. |
 | Dedicated token | Generate and copy Pickle connection instructions and the dedicated token under **Connection**; rotate, revoke, or locate the token under **Settings → Data**, with automatic token redaction in logs. |
 | Desktop controls | Filter and search logs by time range, result, scope, and keyword; inspect disk usage, clear or export logs (`JSONL`/`CSV`), and manage the local file index under **Settings → Data**; supports in-app update checks, dismissible update notices, synced in-app changelog/release-notes modals, silent launch at startup, configurable minimize-to-tray on close, clean child-process teardown on exit, and Korean / English / Simplified Chinese / Japanese UI. |
 
@@ -90,7 +90,7 @@ For the default connection method, install [Tailscale](https://tailscale.com/dow
 
 1. On **Overview** or **Connection**, select **Start guide**.
 2. Choose the folders or drives to authorize. All available local fixed drives are selected by default in drive mode. Open the menu to narrow the selection.
-3. Generate a Pickle token. Follow the guide to authorize Funnel, start the connection, and verify the public endpoint.
+3. Generate a Pickle token. Follow the guide to authorize Funnel, start the connection, and verify the public endpoint. If Funnel authorization blocks you, open the Tailscale authorization page from the guide, or finish setup right away with a Cloudflare quick tunnel (no sign-up or domain; the address changes on restart).
 4. Save a device name for this computer. Under **Connection**, select **Copy connection instructions** and paste the snippet into the Pickle chat. It contains the device name, the tunnel HTTPS URL, a `<PICKLELINK_TOKEN>` placeholder with token-handling rules, the endpoint summary, and ready-to-run `curl` / Python examples. It never contains the token itself.
 5. When Pickle asks for the token, select **Copy Pickle token** and paste it. Pickle should call `GET /agent/v1/health` first.
 6. Choose a non-sensitive file within the authorized scope and check the contents Pickle returns.

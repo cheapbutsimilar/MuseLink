@@ -15,6 +15,8 @@ import type { DeviceNameModel } from "@/lib/use-device-name";
 import { cn } from "@/lib/utils";
 
 const steps = ["选择文件管理方式", "准备公网连接", "接入 Pickle", "确认首次试用"] as const;
+/** 拿不到 Tailscale 返回的启用链接时的兑底页。 */
+const FUNNEL_ADMIN_URL = "https://login.tailscale.com/admin/settings/funnel";
 
 type GuideProps = {
   snapshot: Snapshot;
@@ -180,6 +182,13 @@ export default function SetupGuide({
     confirm({ title: issue.title, description: issue.description, action: issue.action,
       execute: async () => (await bridge.run(issue.busy, "set_agent_access", { enabled: true }, issue.done)).ok });
   };
+  const openFunnel = (url: string | null) => void run(t("正在打开 Tailscale 授权页"), "open_funnel_url", { url: url ?? FUNNEL_ADMIN_URL });
+  const switchToQuickTunnel = async () => {
+    setActionError(null);
+    const result = await bridge.run(t("正在切换到测试连接"), "save_provider", { provider: { kind: "cloudflare_quick", tunnel_id: "", hostname: "" } });
+    if (!result.ok) return;
+    if (!desktop.desired_enabled) await run(t("正在连接"), "toggle_connection", { enable: true });
+  };
   const copyToken = async () => {
     setCredentialError(null);
     const result = await bridge.run(t("正在复制专用令牌"), "copy_agent_token", undefined, t("令牌已复制，请粘贴到 Pickle 安全卡片"), false);
@@ -232,11 +241,32 @@ export default function SetupGuide({
       action = publicReady ? <Button size="sm" onClick={() => showStep(handedOff ? 3 : 2)}>{t("继续到 Pickle")}<ArrowRight data-icon="inline-end" /></Button>
         : <Button size="sm" disabled={busy} onClick={onTestPublicConnection}>{status.agent_public_verified === false ? t("重试公网验证") : t("验证公网连接")}</Button>;
     } else {
+      const funnelBlocked = tailscale && installed && !address
+        && (status.funnel_authorization_required === true || !!status.action_url);
+      const quick = kind === "cloudflare_quick";
       content = <>
         {readConfirmed && !desktop.desired_enabled ? <p>{t("首次试用已确认，当前连接已暂停。")}</p> : null}
-        <p>{tailscale
+        {funnelBlocked ? <>
+          <p className="text-foreground">{t("Tailscale Funnel 授权还没完成，连接会停在这一步。按三步就能过：")}</p>
+          <ol className="flex list-decimal flex-col gap-1 pl-4">
+            <li>{t("打开下面的 Tailscale 授权页。")}</li>
+            <li>{t("点 Enable Funnel（或“保存”）完成授权。")}</li>
+            <li>{t("回到 PickleLink，按“重试开启连接”。")}</li>
+          </ol>
+          <div className="flex flex-wrap gap-2">
+            <Button size="sm" disabled={busy} onClick={() => openFunnel(status.action_url ?? null)}>
+              <ExternalLink data-icon="inline-start" />{t("打开 Tailscale 授权页")}
+            </Button>
+            <Button size="sm" variant="outline" disabled={busy} onClick={() => void switchToQuickTunnel()}>
+              {t("现在不设置，直接用测试连接")}
+            </Button>
+          </div>
+          {status.action_url ? <p className="break-all">{status.action_url}</p> : null}
+          <p>{t("测试连接不用注册也不用域名，但重启后地址会变，需要把新地址再告诉 Pickle。")}</p>
+        </> : <p>{tailscale
           ? installed ? t("在 Windows 托盘登录 Tailscale，按提示完成首次 Funnel 授权。") : t("先下载安装 Tailscale for Windows，完成后重新检测。")
-          : installed ? t("当前使用 {0}。开启连接后会生成公网地址。", t(providerLabels[kind])) : t("先安装 Cloudflare 的 cloudflared 工具，完成后重新检测。")}</p>
+          : installed ? t("当前使用 {0}。开启连接后会生成公网地址。", t(providerLabels[kind])) : t("先安装 Cloudflare 的 cloudflared 工具，完成后重新检测。")}</p>}
+        {quick && installed && !funnelBlocked ? <p>{t("测试连接：每个应用或电脑重启都会换地址，记得把新地址再告诉 Pickle。")}</p> : null}
         {desktop.desired_enabled && status.note !== actionError?.message ? <p className="break-words" role="status">{diagnostic(status.note)}</p> : null}
         <div className="flex flex-wrap gap-2">
           {!installed ? <Button size="sm" variant="outline" disabled={busy || refreshing} onClick={() => void refreshTools()}>

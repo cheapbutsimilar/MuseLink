@@ -5,7 +5,7 @@ import { getCurrentWindow } from "@tauri-apps/api/window";
 import { toast } from "sonner";
 import type { Language } from "@/lib/i18n";
 
-export type ProviderKind = "tailscale" | "cloudflare_named";
+export type ProviderKind = "tailscale" | "cloudflare_quick" | "cloudflare_named";
 export interface ProviderSettings { kind: ProviderKind; tunnel_id: string; hostname: string }
 export interface BridgeConfig { port: number; read_only: boolean; roots: Record<string, string> }
 export type FileAccessMode = "folders" | "full";
@@ -29,6 +29,7 @@ export interface TunnelStatus {
   health: "Up" | "Degraded" | "Down" | "Paused" | "Unknown" | "Starting" | "Stopping" | "Conflict";
   api_up: boolean; funnel_up: boolean; url: string | null; enabled: boolean;
   last_check: string; note: string; api_port: number; public_verified: boolean | null; agent_public_verified: boolean | null;
+  action_url?: string | null; funnel_authorization_required?: boolean;
 }
 export type DeviceNameUpdate = { id: string; pending: boolean };
 export type ExecMode = "direct" | "powershell" | "cmd";
@@ -180,6 +181,10 @@ export function useBridge() {
   return { snapshot, error, setError, busy, run, refresh: refreshNow, legacy, windowVisible };
 }
 export type BridgeModel = ReturnType<typeof useBridge>;
-export const providerLabels = { tailscale: "Tailscale Funnel", cloudflare_named: "Cloudflare 命名隧道（自有域名）" } as const satisfies Record<ProviderKind, string>;
+export const providerLabels = {
+  tailscale: "Tailscale Funnel（默认 · 推荐）",
+  cloudflare_quick: "Cloudflare 测试隧道（免注册）",
+  cloudflare_named: "Cloudflare 命名隧道（自有域名）",
+} as const satisfies Record<ProviderKind, string>;
 export const formatTime = (value: string, language: Language) => new Date(value).toLocaleString(language, { hour12: false });
 export function formatBytes(value: number) { if (value < 1024) return `${value} B`; if (value < 1024 * 1024) return `${(value / 1024).toFixed(1)} KiB`; return `${(value / 1024 / 1024).toFixed(2)} MiB`; }

@@ -31,6 +31,10 @@ pub struct TunnelStatus {
     pub api_port: u16,
     pub public_verified: Option<bool>,
     pub agent_public_verified: Option<bool>,
+    /// 当前故障可以通过打开这个页面解决时给出的链接（例如 Tailscale Funnel 启用页）。
+    pub action_url: Option<String>,
+    /// Tailscale Funnel 尚未授权，界面据此给出“打开授权页 / 改用测试连接”的引导。
+    pub funnel_authorization_required: bool,
 }
 impl Default for TunnelStatus {
     fn default() -> Self {
@@ -45,6 +49,8 @@ impl Default for TunnelStatus {
             api_port: 0,
             public_verified: None,
             agent_public_verified: None,
+            action_url: None,
+            funnel_authorization_required: false,
         }
     }
 }
@@ -54,6 +60,8 @@ pub struct TunnelObservation {
     pub online: bool,
     pub url: Option<String>,
     pub note: String,
+    pub action_url: Option<String>,
+    pub funnel_authorization_required: bool,
 }
 
 impl TunnelObservation {
@@ -63,7 +71,146 @@ impl TunnelObservation {
             online: owned,
             url: None,
             note: "开发模拟连接，不创建公网入口".into(),
+            ..Default::default()
         }
+    }
+
+    /// 需要用户在 Tailscale 管理台完成授权时的观察结果：本地 API 正常，入口未建立。
+    pub(crate) fn funnel_authorization(action_url: Option<String>) -> Self {
+        Self {
+            configured: false,
+            online: false,
+            url: None,
+            note: "Funnel 未启用：需要在 Tailscale 管理台启用 Funnel".into(),
+            action_url,
+            funnel_authorization_required: true,
+        }
+    }
+}
+
+/// Tailscale 管理台的 Funnel 设置页；拿不到更精确的官方链接时作为兜底。
+pub const FUNNEL_ADMIN_URL: &str = "https://login.tailscale.com/admin/settings/funnel";
+
+fn host_of(url: &str) -> &str {
+    url.trim_start_matches("https://")
+        .split(['/', '?', '#'])
+        .next()
+        .unwrap_or("")
+}
+
+/// 从任意 CLI 输出里取出 `https://` 链接，去掉尾部标点与框线。
+fn urls_in(text: &str) -> Vec<String> {
+    let mut found = vec![];
+    for token in text.split(|c: char| {
+        c.is_whitespace()
+            || matches!(
+                c,
+                '"' | '\'' | '|' | '<' | '>' | '(' | ')' | '`' | '[' | ']'
+            )
+    }) {
+        let Some(start) = token.find("https://") else {
+            continue;
+        };
+        let mut url = token[start..].to_owned();
+        while url.ends_with(['.', ',', ';', ':', '!', '?', '}', '\u{3002}', '\u{3001}']) {
+            url.pop();
+        }
+        if url.len() > "https://".len() && host_of(&url).contains('.') {
+            found.push(url);
+        }
+    }
+    found
+}
+
+/// Cloudflare Quick Tunnel 分配的临时地址（`https://<slug>.trycloudflare.com`）。
+pub(crate) fn find_quick_tunnel_url(text: &str) -> Option<String> {
+    for url in urls_in(text) {
+        let host = host_of(&url);
+        let Some(slug) = host.strip_suffix(".trycloudflare.com") else {
+            continue;
+        };
+        let valid = !slug.is_empty()
+            && slug.len() <= 63
+            && slug.chars().all(|c| c.is_ascii_alphanumeric() || c == '-');
+        // 只要根路径：带路径的同域链接不是隧道入口。
+        if !valid || url.trim_end_matches('/') != format!("https://{host}") {
+            continue;
+        }
+        return Some(format!("https://{host}"));
+    }
+    None
+}
+
+/// Tailscale 在 Funnel 未授权时打印的官方启用链接。
+pub(crate) fn funnel_enable_url(text: &str) -> Option<String> {
+    urls_in(text).into_iter().find(|url| {
+        let host = host_of(url);
+        host == "tailscale.com" || host.ends_with(".tailscale.com")
+    })
+}
+
+/// Tailscale 在等待用户在管理台开通 Funnel 时会停在提示上，可以据此提前结束等待。
+fn funnel_prompt_seen(text: &str) -> bool {
+    let lower = text.to_lowercase();
+    lower.contains("funnel is not enabled")
+        || lower.contains("to enable funnel")
+        || lower.contains("funnel not available")
+        || lower.contains("funnel is disabled")
+}
+
+/// 判断 CLI 输出是否表示“Funnel（或 HTTPS 证书）尚未开通”，需要用户去管理台授权。
+pub(crate) fn needs_funnel_authorization(text: &str) -> bool {
+    let lower = text.to_lowercase();
+    let funnel = lower.contains("funnel");
+    let https = lower.contains("https") || lower.contains("certificate") || lower.contains("cert");
+    let blocked = [
+        "not enabled",
+        "not available",
+        "disabled",
+        "enable",
+        "permission",
+        "not allowed",
+        "denied",
+        "does not support",
+        "unsupported",
+        "must be enabled",
+        "not authorized",
+    ]
+    .iter()
+    .any(|marker| lower.contains(marker));
+    blocked && (funnel || https)
+}
+
+#[derive(Debug, Clone, Default)]
+pub struct CliOutput {
+    pub stdout: String,
+    pub stderr: String,
+    pub code: Option<i32>,
+    /// 等待超时被强制结束：已收集到的输出仍然有效，可能是交互提示。
+    pub timed_out: bool,
+}
+
+impl CliOutput {
+    pub fn success(&self) -> bool {
+        self.code == Some(0)
+    }
+
+    pub fn combined(&self) -> String {
+        format!("{}\n{}", self.stdout, self.stderr)
+    }
+
+    pub fn error_summary(&self) -> String {
+        let first = self
+            .stderr
+            .lines()
+            .chain(self.stdout.lines())
+            .find(|l| !l.trim().is_empty())
+            .unwrap_or("请检查工具登录与权限");
+        format!(
+            "工具退出码 {:?}：{}",
+            self.code,
+            first.chars().take(300).collect::<String>()
+        )
     }
 }
 
@@ -160,25 +307,90 @@ pub fn command(exe: &std::path::Path) -> Command {
     cmd
 }
 pub async fn run_cli(exe: &std::path::Path, args: &[&str]) -> Result<String, String> {
-    let mut cmd = command(exe);
-    cmd.args(args);
-    let out = tokio::time::timeout(Duration::from_secs(12), cmd.output())
-        .await
-        .map_err(|_| "命令超时，子进程已取消".to_string())?
-        .map_err(|e| format!("工具启动失败：{}", e.kind()))?;
-    if !out.status.success() {
-        let stderr = String::from_utf8_lossy(&out.stderr);
-        let first = stderr
-            .lines()
-            .find(|l| !l.trim().is_empty())
-            .unwrap_or("请检查工具登录与权限");
-        return Err(format!(
-            "工具退出码 {:?}：{}",
-            out.status.code(),
-            first.chars().take(300).collect::<String>()
-        ));
+    let out = run_cli_capture(exe, args).await?;
+    if out.timed_out {
+        return Err("命令超时，子进程已取消".into());
     }
-    Ok(String::from_utf8_lossy(&out.stdout).into_owned())
+    if !out.success() {
+        return Err(out.error_summary());
+    }
+    Ok(out.stdout)
+}
+
+/// 执行 CLI 并保留全部输出：Funnel 授权链接往往在错误的后续行里，
+/// 而且 `funnel` 在需要授权时会先打印提示再等待，超时前的输出也必须留下。
+pub async fn run_cli_capture(exe: &std::path::Path, args: &[&str]) -> Result<CliOutput, String> {
+    run_cli_capture_until(exe, args, Duration::from_secs(12), None).await
+}
+
+/// 同 `run_cli_capture`，但遇到预期的提示行就提前结束，不必等到超时。
+pub async fn run_cli_capture_until(
+    exe: &std::path::Path,
+    args: &[&str],
+    limit: Duration,
+    stop: Option<fn(&str) -> bool>,
+) -> Result<CliOutput, String> {
+    let mut cmd = command(exe);
+    cmd.args(args)
+        .stdout(std::process::Stdio::piped())
+        .stderr(std::process::Stdio::piped());
+    let mut child = cmd
+        .spawn()
+        .map_err(|e| format!("工具启动失败：{}", e.kind()))?;
+    let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel::<(bool, String)>();
+    if let Some(out) = child.stdout.take() {
+        stream_lines(out, tx.clone(), false);
+    }
+    if let Some(err) = child.stderr.take() {
+        stream_lines(err, tx.clone(), true);
+    }
+    drop(tx);
+    let mut output = CliOutput::default();
+    let deadline = tokio::time::Instant::now() + limit;
+    loop {
+        let remaining = deadline.saturating_duration_since(tokio::time::Instant::now());
+        if remaining.is_zero() {
+            let _ = child.start_kill();
+            let _ = tokio::time::timeout(Duration::from_secs(3), child.wait()).await;
+            output.timed_out = true;
+            break;
+        }
+        match tokio::time::timeout(remaining, rx.recv()).await {
+            Err(_) => {
+                let _ = child.start_kill();
+                let _ = tokio::time::timeout(Duration::from_secs(3), child.wait()).await;
+                output.timed_out = true;
+                break;
+            }
+            // 两个输出流都关闭说明进程已结束。
+            Ok(None) => break,
+            Ok(Some((is_stderr, line))) => {
+                let target = if is_stderr {
+                    &mut output.stderr
+                } else {
+                    &mut output.stdout
+                };
+                target.push_str(&line);
+                target.push('\n');
+                if let Some(stop) = stop {
+                    let text = output.combined();
+                    if stop(&text) {
+                        let _ = child.start_kill();
+                        let _ = tokio::time::timeout(Duration::from_secs(3), child.wait()).await;
+                        return Ok(output);
+                    }
+                }
+            }
+        }
+    }
+    if !output.timed_out {
+        output.code = tokio::time::timeout(Duration::from_secs(2), child.wait())
+            .await
+            .ok()
+            .and_then(|status| status.ok())
+            .and_then(|status| status.code());
+    }
+    Ok(output)
 }
 #[derive(Debug, Clone, Serialize, Deserialize)]
 struct Owner {
@@ -194,7 +406,15 @@ pub struct TunnelManager {
     owned: bool,
     port: u16,
     current: ProviderSettings,
+    /// Cloudflare Quick Tunnel 分配的临时地址，进程重启后重新写入。
+    quick_url: Option<String>,
+    /// Tailscale Funnel 未授权时拿到的官方启用链接（或管理台兜底链接）。
+    funnel_url: Option<String>,
+    funnel_required: bool,
 }
+/// Quick Tunnel 从启动到拿到地址的等待上限。
+const QUICK_TUNNEL_TIMEOUT_SECS: u64 = 45;
+
 impl TunnelManager {
     pub fn new(profile: RuntimeProfile) -> Self {
         Self {
@@ -205,6 +425,9 @@ impl TunnelManager {
             owned: false,
             port: 0,
             current: ProviderSettings::default(),
+            quick_url: None,
+            funnel_url: None,
+            funnel_required: false,
         }
     }
     fn owner_path(&self) -> PathBuf {
@@ -236,8 +459,11 @@ impl TunnelManager {
             ProviderKind::Tailscale => {
                 let exe = discover_executable(&exe_file_name("tailscale"))
                     .ok_or("未检测到 Tailscale，请先安装并登录")?;
-                let raw = run_cli(&exe, &["funnel", "status", "--json"]).await?;
-                let cfg: Value = serde_json::from_str(&raw)
+                let status = run_cli_capture(&exe, &["funnel", "status", "--json"]).await?;
+                if !status.success() {
+                    return Err(self.note_funnel_block(status));
+                }
+                let cfg: Value = serde_json::from_str(&status.stdout)
                     .map_err(|_| "无法解析 Tailscale 配置，未改变入口")?;
                 ensure_exclusive_mapping(&cfg, port)?;
                 self.remember(settings, port)?;
@@ -245,7 +471,66 @@ impl TunnelManager {
                 self.current = settings.clone();
                 self.port = port;
                 self.owned = true;
-                run_cli(&exe, &["funnel", "--bg", "--https=443", &port.to_string()]).await?;
+                let applied = run_cli_capture_until(
+                    &exe,
+                    &["funnel", "--bg", "--https=443", &port.to_string()],
+                    Duration::from_secs(20),
+                    Some(funnel_prompt_seen),
+                )
+                .await?;
+                if !applied.success() {
+                    return Err(self.note_funnel_block(applied));
+                }
+                self.funnel_required = false;
+                self.funnel_url = None;
+                self.quick_url = None;
+            }
+            ProviderKind::CloudflareQuick => {
+                let exe = discover_executable(&exe_file_name("cloudflared"))
+                    .ok_or("未检测到 cloudflared，请先安装")?;
+                if self.child.is_some() {
+                    self.stop_child().await;
+                }
+                let mut cmd = command(&exe);
+                cmd.arg("tunnel")
+                    .arg("--no-autoupdate")
+                    .arg("--url")
+                    .arg(format!("http://127.0.0.1:{port}"))
+                    .stdout(std::process::Stdio::piped())
+                    .stderr(std::process::Stdio::piped());
+                let mut child = cmd
+                    .spawn()
+                    .map_err(|e| format!("cloudflared 启动失败：{}", e.kind()))?;
+                let stdout = child.stdout.take();
+                let stderr = child.stderr.take();
+                #[cfg(windows)]
+                {
+                    self.child_job = Some(
+                        crate::core::job::ChildJob::attach_tokio(&child)
+                            .map_err(|_| "无法建立隧道子进程退出保护，已取消启动")?,
+                    );
+                }
+                self.child = Some(child);
+                self.current = settings.clone();
+                self.port = port;
+                self.owned = true;
+                self.quick_url = None;
+                self.funnel_required = false;
+                self.funnel_url = None;
+                match wait_for_quick_tunnel(
+                    stdout,
+                    stderr,
+                    Duration::from_secs(QUICK_TUNNEL_TIMEOUT_SECS),
+                )
+                .await
+                {
+                    Ok(url) => self.quick_url = Some(url),
+                    Err(error) => {
+                        self.stop_child().await;
+                        self.owned = false;
+                        return Err(error);
+                    }
+                }
             }
             ProviderKind::CloudflareNamed => {
                 let exe = discover_executable(&exe_file_name("cloudflared"))
@@ -274,9 +559,31 @@ impl TunnelManager {
                 self.current = settings.clone();
                 self.port = port;
                 self.owned = true;
+                self.quick_url = None;
             }
         }
         self.observe().await
+    }
+    /// Funnel 未授权时记录官方启用链接，并返回给上层的一句话说明。
+    fn note_funnel_block(&mut self, output: CliOutput) -> String {
+        let text = output.combined();
+        if !needs_funnel_authorization(&text) {
+            return output.error_summary();
+        }
+        self.funnel_required = true;
+        self.funnel_url = Some(funnel_enable_url(&text).unwrap_or_else(|| FUNNEL_ADMIN_URL.into()));
+        "Funnel 未启用：请在 Tailscale 管理台启用 Funnel，或改用测试连接".into()
+    }
+    async fn stop_child(&mut self) {
+        if let Some(mut child) = self.child.take() {
+            let _ = child.start_kill();
+            let _ = tokio::time::timeout(Duration::from_secs(3), child.wait()).await;
+        }
+        #[cfg(windows)]
+        {
+            self.child_job.take();
+        }
+        self.quick_url = None;
     }
     pub async fn stop(&mut self) -> Result<(), String> {
         if self.profile.is_development() {
@@ -297,6 +604,7 @@ impl TunnelManager {
         {
             self.child_job.take();
         }
+        self.quick_url = None;
         if self.owned && self.current.kind == ProviderKind::Tailscale {
             let exe = discover_executable(&exe_file_name("tailscale"))
                 .ok_or("Tailscale 工具不可用，无法清理入口")?;
@@ -310,6 +618,8 @@ impl TunnelManager {
         }
         let was_owned = self.owned;
         self.owned = false;
+        self.funnel_required = false;
+        self.funnel_url = None;
         if was_owned && self.owner_path().exists() {
             std::fs::remove_file(self.owner_path())
                 .map_err(|_| "入口已停止，但归属记录清理失败")?;
@@ -322,6 +632,34 @@ impl TunnelManager {
         }
         match self.current.kind {
             ProviderKind::Tailscale => observe_tailscale(self.port).await,
+            ProviderKind::CloudflareQuick => {
+                let running = match self.child.as_mut() {
+                    Some(child) => child
+                        .try_wait()
+                        .map_err(|_| "无法检查 cloudflared 进程")?
+                        .is_none(),
+                    None => false,
+                };
+                let url = if running {
+                    self.quick_url.clone()
+                } else {
+                    None
+                };
+                let configured = running && url.is_some();
+                Ok(TunnelObservation {
+                    configured,
+                    online: configured,
+                    url,
+                    note: if !running {
+                        "隧道进程已退出".into()
+                    } else if configured {
+                        "测试隧道运行中；公网来源尚未验证".into()
+                    } else {
+                        "测试隧道正在等待 Cloudflare 分配地址".into()
+                    },
+                    ..Default::default()
+                })
+            }
             ProviderKind::CloudflareNamed => {
                 let running = match self.child.as_mut() {
                     Some(child) => child
@@ -340,6 +678,7 @@ impl TunnelManager {
                     } else {
                         "隧道进程已退出".into()
                     },
+                    ..Default::default()
                 })
             }
         }
@@ -360,8 +699,16 @@ impl TunnelManager {
     pub fn is_owned(&self) -> bool {
         self.owned
     }
-    pub(crate) fn is_live_tailscale(&self, port: u16) -> bool {
-        self.owned && self.current.kind == ProviderKind::Tailscale && self.port == port
+    /// 当前隧道是否属于这个连接方式与端口；用于避免监督器反复重启已有的子进程。
+    pub(crate) fn matches_owner(&self, kind: ProviderKind, port: u16) -> bool {
+        self.owned && self.current.kind == kind && self.port == port
+    }
+    /// 需要用户手动授权时提供的链接（Funnel 启用页）。
+    pub(crate) fn action_url(&self) -> Option<String> {
+        self.funnel_url.clone()
+    }
+    pub(crate) fn funnel_required(&self) -> bool {
+        self.funnel_required
     }
 }
 
@@ -370,6 +717,8 @@ pub(crate) async fn observe_tailscale(port: u16) -> Result<TunnelObservation, St
     let raw = run_cli(&exe, &["funnel", "status", "--json"]).await?;
     let cfg: Value = serde_json::from_str(&raw).map_err(|_| "Tailscale 状态未知：配置解析失败")?;
     let configured = has_mapping(&cfg, port);
+    // 映射已指向本应用但 Funnel 未允许：正常状态查询不会报错，所以单独判定。
+    let blocked = funnel_not_allowed(&cfg, port);
     let node: Value = serde_json::from_str(&run_cli(&exe, &["status", "--json"]).await?)
         .map_err(|_| "节点状态解析失败")?;
     let online = node["BackendState"] == "Running" && node["Self"]["Online"] == true;
@@ -392,7 +741,75 @@ pub(crate) async fn observe_tailscale(port: u16) -> Result<TunnelObservation, St
         } else {
             "隧道已配置；公网来源尚未验证".into()
         },
+        action_url: blocked.then(|| FUNNEL_ADMIN_URL.to_owned()),
+        funnel_authorization_required: blocked,
     })
+}
+
+/// 已经有指向本应用的 443 转发，但 Tailscale 未允许该主机启用 Funnel。
+fn funnel_not_allowed(cfg: &Value, port: u16) -> bool {
+    cfg["Web"].as_object().is_some_and(|web| {
+        web.iter().any(|(host, v)| {
+            host.ends_with(":443")
+                && v["Handlers"]["/"]["Proxy"] == format!("http://127.0.0.1:{port}")
+                && cfg["AllowFunnel"][host] != true
+        })
+    })
+}
+
+/// 从 cloudflared 的 stdout/stderr 里等出 `https://<slug>.trycloudflare.com`。
+async fn wait_for_quick_tunnel(
+    stdout: Option<tokio::process::ChildStdout>,
+    stderr: Option<tokio::process::ChildStderr>,
+    limit: Duration,
+) -> Result<String, String> {
+    let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel::<(bool, String)>();
+    if let Some(out) = stdout {
+        stream_lines(out, tx.clone(), false);
+    }
+    if let Some(err) = stderr {
+        stream_lines(err, tx.clone(), true);
+    }
+    drop(tx);
+    let deadline = tokio::time::Instant::now() + limit;
+    loop {
+        let remaining = deadline.saturating_duration_since(tokio::time::Instant::now());
+        if remaining.is_zero() {
+            return Err("cloudflared 在超时前没有返回测试地址，请检查网络后重试".into());
+        }
+        let next = tokio::time::timeout(remaining, rx.recv()).await;
+        match next {
+            Err(_) => {
+                return Err("cloudflared 在超时前没有返回测试地址，请检查网络后重试".into());
+            }
+            Ok(None) => return Err("cloudflared 在返回测试地址前退出，请检查网络".into()),
+            Ok(Some((_, line))) => {
+                if let Some(url) = find_quick_tunnel_url(&line) {
+                    // 后台继续消费剩余输出，避免 cloudflared 因管道写满而退出。
+                    tokio::spawn(async move { while rx.recv().await.is_some() {} });
+                    return Ok(url);
+                }
+            }
+        }
+    }
+}
+
+/// 持续读取子进程输出：管道没人读会让 cloudflared 写满缓冲区而卡住。
+/// 接收端即使已经不再需要内容也要读完，所以发送失败时不退出。
+fn stream_lines<R>(
+    reader: R,
+    tx: tokio::sync::mpsc::UnboundedSender<(bool, String)>,
+    is_stderr: bool,
+) where
+    R: tokio::io::AsyncRead + Unpin + Send + 'static,
+{
+    tokio::spawn(async move {
+        use tokio::io::AsyncBufReadExt;
+        let mut lines = tokio::io::BufReader::new(reader).lines();
+        while let Ok(Some(line)) = lines.next_line().await {
+            let _ = tx.send((is_stderr, line));
+        }
+    });
 }
 
 pub fn validate_provider(settings: &ProviderSettings) -> Result<(), String> {
@@ -497,6 +914,95 @@ mod tests {
         assert!(ensure_exclusive_mapping(&cfg, 18795).is_err());
         let foreign = json!({"Web":{"example.ts.net:443":{"Handlers":{"/other":{"Proxy":"http://127.0.0.1:1234"}}}}});
         assert!(ensure_exclusive_mapping(&foreign, 18790).is_err());
+    }
+    #[test]
+    fn quick_tunnel_url_is_read_from_cloudflared_output() {
+        // cloudflared 把地址画在框里输出到 stderr。
+        let banner = "2026-11-30T03:04:05Z INF +--------------------------------------------------------------------------------------------+\n2026-11-30T03:04:05Z INF |  https://early-plum-lamp-vegas.trycloudflare.com                                             |\n2026-11-30T03:04:05Z INF +--------------------------------------------------------------------------------------------+";
+        assert_eq!(
+            find_quick_tunnel_url(banner).as_deref(),
+            Some("https://early-plum-lamp-vegas.trycloudflare.com")
+        );
+        assert_eq!(
+            find_quick_tunnel_url("INF Your quick Tunnel has been created! Visit it at: https://plain-moon-zone.trycloudflare.com/")
+                .as_deref(),
+            Some("https://plain-moon-zone.trycloudflare.com")
+        );
+        assert_eq!(
+            find_quick_tunnel_url("INF Registered tunnel connection"),
+            None
+        );
+        assert_eq!(find_quick_tunnel_url("https://example.com"), None);
+        assert_eq!(
+            find_quick_tunnel_url("http://early-plum-lamp-vegas.trycloudflare.com"),
+            None
+        );
+        assert_eq!(
+            find_quick_tunnel_url("https://a.trycloudflare.com/path"),
+            None
+        );
+    }
+    #[test]
+    fn funnel_enable_link_is_read_from_tailscale_error() {
+        let text = "Funnel is not enabled on your tailnet.\n\nTo enable Funnel, visit:\n\n  https://login.tailscale.com/f/funnel?node=nXyZ\n";
+        assert_eq!(
+            funnel_enable_url(text).as_deref(),
+            Some("https://login.tailscale.com/f/funnel?node=nXyZ")
+        );
+        assert_eq!(
+            funnel_enable_url("See https://tailscale.com/kb/1153/enabling-https.").as_deref(),
+            Some("https://tailscale.com/kb/1153/enabling-https")
+        );
+        assert_eq!(funnel_enable_url("https://example.com/help"), None);
+    }
+    #[test]
+    fn funnel_permission_failures_are_detected() {
+        assert!(needs_funnel_authorization(
+            "Funnel is not enabled on your tailnet. To enable Funnel, visit: https://login.tailscale.com/f/funnel"
+        ));
+        assert!(needs_funnel_authorization(
+            "Funnel not available; HTTPS must be enabled. See https://tailscale.com/kb/1153/enabling-https"
+        ));
+        assert!(needs_funnel_authorization(
+            "funnel access denied: your tailnet policy does not allow nodeAttrs funnel"
+        ));
+        // 登录失效之类的错误不应被当成 Funnel 授权问题。
+        assert!(!needs_funnel_authorization(
+            "failed to connect to local tailscaled; it doesn't appear to be running"
+        ));
+        assert!(!needs_funnel_authorization("not logged in"));
+    }
+    #[test]
+    fn serve_mapping_without_funnel_allowance_is_reported() {
+        let serve_only = json!({"TCP":{"443":{"HTTPS":true}},"Web":{"host.ts.net:443":{"Handlers":{"/":{"Proxy":"http://127.0.0.1:18790"}}}}});
+        assert!(funnel_not_allowed(&serve_only, 18790));
+        assert!(!funnel_not_allowed(&serve_only, 18795));
+        let allowed = json!({"Web":{"host.ts.net:443":{"Handlers":{"/":{"Proxy":"http://127.0.0.1:18790"}}}},"AllowFunnel":{"host.ts.net:443":true}});
+        assert!(!funnel_not_allowed(&allowed, 18790));
+    }
+    #[test]
+    fn funnel_authorization_prompts_are_recognized_early() {
+        assert!(funnel_prompt_seen(
+            "Funnel is not enabled on your tailnet.\n\nTo enable Funnel, visit:\n  https://login.tailscale.com/f/funnel?node=nXyZ"
+        ));
+        assert!(funnel_prompt_seen(
+            "Funnel not available; HTTPS must be enabled."
+        ));
+        assert!(funnel_prompt_seen("Funnel is disabled for this node."));
+        assert!(!funnel_prompt_seen(
+            "Available on the internet:\nhttps://host.tail1234.ts.net"
+        ));
+        assert!(!funnel_prompt_seen("Success."));
+    }
+    #[test]
+    fn funnel_authorization_observation_carries_action_link() {
+        let observed = TunnelObservation::funnel_authorization(Some(FUNNEL_ADMIN_URL.to_owned()));
+        assert!(observed.funnel_authorization_required);
+        assert_eq!(observed.action_url.as_deref(), Some(FUNNEL_ADMIN_URL));
+        assert!(!observed.configured && !observed.online && observed.url.is_none());
+        let simulated = TunnelObservation::simulated(true);
+        assert!(!simulated.funnel_authorization_required);
+        assert!(simulated.action_url.is_none());
     }
     #[cfg(windows)]
     #[tokio::test]
