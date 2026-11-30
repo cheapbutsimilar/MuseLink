@@ -149,6 +149,15 @@ pub(crate) fn funnel_enable_url(text: &str) -> Option<String> {
     })
 }
 
+/// Tailscale 在等待用户在管理台开通 Funnel 时会停在提示上，可以据此提前结束等待。
+fn funnel_prompt_seen(text: &str) -> bool {
+    let lower = text.to_lowercase();
+    lower.contains("funnel is not enabled")
+        || lower.contains("to enable funnel")
+        || lower.contains("funnel not available")
+        || lower.contains("funnel is disabled")
+}
+
 /// 判断 CLI 输出是否表示“Funnel（或 HTTPS 证书）尚未开通”，需要用户去管理台授权。
 pub(crate) fn needs_funnel_authorization(text: &str) -> bool {
     let lower = text.to_lowercase();
@@ -177,6 +186,8 @@ pub struct CliOutput {
     pub stdout: String,
     pub stderr: String,
     pub code: Option<i32>,
+    /// 等待超时被强制结束：已收集到的输出仍然有效，可能是交互提示。
+    pub timed_out: bool,
 }
 
 impl CliOutput {
@@ -297,25 +308,89 @@ pub fn command(exe: &std::path::Path) -> Command {
 }
 pub async fn run_cli(exe: &std::path::Path, args: &[&str]) -> Result<String, String> {
     let out = run_cli_capture(exe, args).await?;
+    if out.timed_out {
+        return Err("命令超时，子进程已取消".into());
+    }
     if !out.success() {
         return Err(out.error_summary());
     }
     Ok(out.stdout)
 }
 
-/// 执行 CLI 并保留全部输出：Funnel 授权链接往往在错误的后续行里。
+/// 执行 CLI 并保留全部输出：Funnel 授权链接往往在错误的后续行里，
+/// 而且 `funnel` 在需要授权时会先打印提示再等待，超时前的输出也必须留下。
 pub async fn run_cli_capture(exe: &std::path::Path, args: &[&str]) -> Result<CliOutput, String> {
+    run_cli_capture_until(exe, args, Duration::from_secs(12), None).await
+}
+
+/// 同 `run_cli_capture`，但遇到预期的提示行就提前结束，不必等到超时。
+pub async fn run_cli_capture_until(
+    exe: &std::path::Path,
+    args: &[&str],
+    limit: Duration,
+    stop: Option<fn(&str) -> bool>,
+) -> Result<CliOutput, String> {
     let mut cmd = command(exe);
-    cmd.args(args);
-    let out = tokio::time::timeout(Duration::from_secs(12), cmd.output())
-        .await
-        .map_err(|_| "命令超时，子进程已取消".to_string())?
+    cmd.args(args)
+        .stdout(std::process::Stdio::piped())
+        .stderr(std::process::Stdio::piped());
+    let mut child = cmd
+        .spawn()
         .map_err(|e| format!("工具启动失败：{}", e.kind()))?;
-    Ok(CliOutput {
-        stdout: String::from_utf8_lossy(&out.stdout).into_owned(),
-        stderr: String::from_utf8_lossy(&out.stderr).into_owned(),
-        code: out.status.code(),
-    })
+    let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel::<(bool, String)>();
+    if let Some(out) = child.stdout.take() {
+        stream_lines(out, tx.clone(), false);
+    }
+    if let Some(err) = child.stderr.take() {
+        stream_lines(err, tx.clone(), true);
+    }
+    drop(tx);
+    let mut output = CliOutput::default();
+    let deadline = tokio::time::Instant::now() + limit;
+    loop {
+        let remaining = deadline.saturating_duration_since(tokio::time::Instant::now());
+        if remaining.is_zero() {
+            let _ = child.start_kill();
+            let _ = tokio::time::timeout(Duration::from_secs(3), child.wait()).await;
+            output.timed_out = true;
+            break;
+        }
+        match tokio::time::timeout(remaining, rx.recv()).await {
+            Err(_) => {
+                let _ = child.start_kill();
+                let _ = tokio::time::timeout(Duration::from_secs(3), child.wait()).await;
+                output.timed_out = true;
+                break;
+            }
+            // 两个输出流都关闭说明进程已结束。
+            Ok(None) => break,
+            Ok(Some((is_stderr, line))) => {
+                let target = if is_stderr {
+                    &mut output.stderr
+                } else {
+                    &mut output.stdout
+                };
+                target.push_str(&line);
+                target.push('\n');
+                if let Some(stop) = stop {
+                    let text = output.combined();
+                    if stop(&text) {
+                        let _ = child.start_kill();
+                        let _ = tokio::time::timeout(Duration::from_secs(3), child.wait()).await;
+                        return Ok(output);
+                    }
+                }
+            }
+        }
+    }
+    if !output.timed_out {
+        output.code = tokio::time::timeout(Duration::from_secs(2), child.wait())
+            .await
+            .ok()
+            .and_then(|status| status.ok())
+            .and_then(|status| status.code());
+    }
+    Ok(output)
 }
 #[derive(Debug, Clone, Serialize, Deserialize)]
 struct Owner {
@@ -396,9 +471,13 @@ impl TunnelManager {
                 self.current = settings.clone();
                 self.port = port;
                 self.owned = true;
-                let applied =
-                    run_cli_capture(&exe, &["funnel", "--bg", "--https=443", &port.to_string()])
-                        .await?;
+                let applied = run_cli_capture_until(
+                    &exe,
+                    &["funnel", "--bg", "--https=443", &port.to_string()],
+                    Duration::from_secs(20),
+                    Some(funnel_prompt_seen),
+                )
+                .await?;
                 if !applied.success() {
                     return Err(self.note_funnel_block(applied));
                 }
@@ -684,12 +763,12 @@ async fn wait_for_quick_tunnel(
     stderr: Option<tokio::process::ChildStderr>,
     limit: Duration,
 ) -> Result<String, String> {
-    let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel::<String>();
+    let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel::<(bool, String)>();
     if let Some(out) = stdout {
-        stream_lines(out, tx.clone());
+        stream_lines(out, tx.clone(), false);
     }
     if let Some(err) = stderr {
-        stream_lines(err, tx.clone());
+        stream_lines(err, tx.clone(), true);
     }
     drop(tx);
     let deadline = tokio::time::Instant::now() + limit;
@@ -698,13 +777,16 @@ async fn wait_for_quick_tunnel(
         if remaining.is_zero() {
             return Err("cloudflared 在超时前没有返回测试地址，请检查网络后重试".into());
         }
-        match tokio::time::timeout(remaining, rx.recv()).await {
+        let next = tokio::time::timeout(remaining, rx.recv()).await;
+        match next {
             Err(_) => {
                 return Err("cloudflared 在超时前没有返回测试地址，请检查网络后重试".into());
             }
             Ok(None) => return Err("cloudflared 在返回测试地址前退出，请检查网络".into()),
-            Ok(Some(line)) => {
+            Ok(Some((_, line))) => {
                 if let Some(url) = find_quick_tunnel_url(&line) {
+                    // 后台继续消费剩余输出，避免 cloudflared 因管道写满而退出。
+                    tokio::spawn(async move { while rx.recv().await.is_some() {} });
                     return Ok(url);
                 }
             }
@@ -712,18 +794,20 @@ async fn wait_for_quick_tunnel(
     }
 }
 
-/// 持续读取子进程输出：不读空管道会让 cloudflared 写满缓冲区而卡住。
-fn stream_lines<R>(reader: R, tx: tokio::sync::mpsc::UnboundedSender<String>)
-where
+/// 持续读取子进程输出：管道没人读会让 cloudflared 写满缓冲区而卡住。
+/// 接收端即使已经不再需要内容也要读完，所以发送失败时不退出。
+fn stream_lines<R>(
+    reader: R,
+    tx: tokio::sync::mpsc::UnboundedSender<(bool, String)>,
+    is_stderr: bool,
+) where
     R: tokio::io::AsyncRead + Unpin + Send + 'static,
 {
     tokio::spawn(async move {
         use tokio::io::AsyncBufReadExt;
         let mut lines = tokio::io::BufReader::new(reader).lines();
         while let Ok(Some(line)) = lines.next_line().await {
-            if tx.send(line).is_err() {
-                break;
-            }
+            let _ = tx.send((is_stderr, line));
         }
     });
 }
@@ -895,6 +979,20 @@ mod tests {
         assert!(!funnel_not_allowed(&serve_only, 18795));
         let allowed = json!({"Web":{"host.ts.net:443":{"Handlers":{"/":{"Proxy":"http://127.0.0.1:18790"}}}},"AllowFunnel":{"host.ts.net:443":true}});
         assert!(!funnel_not_allowed(&allowed, 18790));
+    }
+    #[test]
+    fn funnel_authorization_prompts_are_recognized_early() {
+        assert!(funnel_prompt_seen(
+            "Funnel is not enabled on your tailnet.\n\nTo enable Funnel, visit:\n  https://login.tailscale.com/f/funnel?node=nXyZ"
+        ));
+        assert!(funnel_prompt_seen(
+            "Funnel not available; HTTPS must be enabled."
+        ));
+        assert!(funnel_prompt_seen("Funnel is disabled for this node."));
+        assert!(!funnel_prompt_seen(
+            "Available on the internet:\nhttps://host.tail1234.ts.net"
+        ));
+        assert!(!funnel_prompt_seen("Success."));
     }
     #[test]
     fn funnel_authorization_observation_carries_action_link() {
