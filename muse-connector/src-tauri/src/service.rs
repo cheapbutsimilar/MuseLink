@@ -1917,6 +1917,7 @@ mod tests {
             online: true,
             url: Some("https://test.ts.net".into()),
             note: "configured".into(),
+            ..Default::default()
         };
         controller.publish(
             Health::Up,
@@ -1977,6 +1978,7 @@ mod tests {
             online: true,
             url: Some("https://test.ts.net".into()),
             note: "configured".into(),
+            ..Default::default()
         };
         controller.publish(
             Health::Up,
