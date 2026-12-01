@@ -4,6 +4,18 @@
 
 This changelog tracks feature updates, security hardening, and bug fixes for PickleLink (a fork of [Aenvo/MuseLink](https://github.com/Aenvo/MuseLink); entries up to v0.3.1 are upstream MuseLink history), kept in sync with repository pushes and releases.
 
+## [Unreleased]
+
+### Fixes
+- **Tailscale Funnel stuck at setup step 2/4 now tells you which setting is missing**: The app used to guess from keywords in the CLI output, so a policy file without `nodeAttrs`, disabled HTTPS certificates, and a node that wasn't approved all showed the same "open the authorization page → retry" prompt. The node approval page can't fix the first two, so users looped between opening the page and retrying. The app now reads `Self.CapMap` from `tailscale status --json` (short `funnel` / `https` keys and full URL keys, plus the older `Capabilities` array), `CurrentTailnet.MagicDNSEnabled`, and `AllowFunnel` from `funnel status --json`, and distinguishes not signed in / node offline / policy file missing nodeAttrs / HTTPS certificates off / MagicDNS off / port 443 not allowed / node approval needed. The keyword guess remains only as a fallback when no diagnosis is available.
+- **Certificate issuance on the first connection is no longer treated as an authorization failure**: When `tailscale funnel --bg` reports that it is waiting for a certificate, the wait limit grows from 20 to 60 seconds; if it still hasn't finished, the status reads "Waiting for Tailscale to issue the HTTPS certificate" and later status polls confirm the endpoint.
+
+### Improvements
+- **Step 2/4 "Set up public access" is now a readiness checklist**: Each item shows ✓/✗, a one-line cause, and its own fix — **Open the policy JSON editor** (`https://login.tailscale.com/admin/acls`) with a one-click copyable `nodeAttrs` snippet when the policy file is missing it, **Open DNS settings** for HTTPS certificates and MagicDNS, and the `/f/funnel?node=…` node approval page only when node approval is actually what's missing. The checklist also notes that a policy change may need a manual `tailscale down` / `tailscale up` (the app never runs these), that the first connection can take tens of seconds while the certificate is issued, and that Funnel DNS can take up to 10 minutes.
+- **New "Check again"** (`probe_funnel` command): re-runs the diagnosis read-only and refreshes the checklist without starting, stopping, or changing any endpoint. "Skip setup and use the test connection" is still there.
+- Link validation and `open_tool_setup` now include the Access controls page (`/admin/acls`, `tailscale_acls`); diagnosis writes only the `CapMap` key names (no values) to the debug log for troubleshooting.
+- New copy is available in English / 日本語 / 한국어, and all four READMEs gained a "Funnel stops at 2/4" troubleshooting checklist.
+
 ## [v0.3.3] - 2026-11-30
 
 ### Fixes

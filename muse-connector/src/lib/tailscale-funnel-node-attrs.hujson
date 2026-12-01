@@ -1,0 +1,6 @@
+"nodeAttrs": [
+	{
+		"target": ["autogroup:member"],
+		"attr":   ["funnel"],
+	},
+],

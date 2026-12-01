@@ -4,6 +4,18 @@
 
 本文件记录 PickleLink / Pickle连接器（基于 [Aenvo/MuseLink](https://github.com/Aenvo/MuseLink) 的分支，v0.3.1 及更早条目为上游 MuseLink 的历史记录）的功能更新、安全加固与问题修复，随版本发布与推送同步维护。
 
+## [未发布]
+
+### 问题修复
+- **Tailscale Funnel 停在首次配置 2/4 时，能分清具体缺了哪项设置**：此前应用只按 CLI 输出里的关键词判断，策略文件缺少 `nodeAttrs`、HTTPS 证书未启用和节点未授权都显示同一段「打开授权页 → 重试」提示，而节点授权页解决不了前两种问题，用户会在「打开权限页 → 重试」之间反复循环。现在应用读取 `tailscale status --json` 的 `Self.CapMap`（兼容短名 `funnel` / `https` 与完整 URL 键，以及旧版 `Capabilities` 数组）、`CurrentTailnet.MagicDNSEnabled` 与 `funnel status --json` 的 `AllowFunnel`，区分「未登录 / 节点离线 / 策略文件缺少 nodeAttrs / HTTPS 证书未启用 / MagicDNS 未开启 / 443 端口未允许 / 需要节点授权」，拿不到诊断时才退回原来的关键词判断。
+- **首次连接签发证书不再被当成授权失败**：`tailscale funnel --bg` 输出证书签发等待提示时，等待上限由 20 秒放宽到 60 秒；仍未完成时显示「正在等待 Tailscale 签发 HTTPS 证书」，由后续状态轮询确认入口。
+
+### 优化
+- **2/4「准备公网连接」改为准备情况清单**：每项显示 ✓/✗、一句原因和对应处理入口——策略文件缺失时给出「打开策略 JSON 编辑器」（`https://login.tailscale.com/admin/acls`）和可一键复制的 `nodeAttrs` 片段，HTTPS 证书与 MagicDNS 给出「打开 DNS 设置」，只有确实缺少节点授权时才给出 `/f/funnel?node=…` 节点授权页。清单同时提示「改了策略可能需要手动运行 `tailscale down` / `tailscale up`（应用不会自动执行）」「首次连接签发证书可能需要几十秒」「Funnel 域名 DNS 生效最多 10 分钟」。
+- **新增「再次检查」**（`probe_funnel` 命令）：只读地重新诊断并刷新清单，不启动、不停止、不修改任何入口。「现在不设置，直接用测试连接」保留。
+- 授权链接校验与 `open_tool_setup` 新增 Access controls 页（`/admin/acls`，`tailscale_acls`）；诊断时只把 `CapMap` 的键名（不含值）写入调试日志，便于排查。
+- 新增文案同步补齐 English / 日本語 / 한국어；四种语言的 README 新增「Funnel 停在 2/4」排障清单。
+
 ## [v0.3.3] - 2026-11-30
 
 ### 问题修复
