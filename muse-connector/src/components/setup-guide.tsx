@@ -3,6 +3,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ArrowRight, Check, ChevronDown, ChevronUp, Clipboard, Copy, Download, ExternalLink, RefreshCw } from "lucide-react";
 import type { Confirmation } from "@/components/feedback";
 import DeviceNameField from "@/components/device-name-field";
+import FunnelChecklist from "@/components/funnel-checklist";
 import { Button } from "@/components/ui/button";
 import { Card, CardAction, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Field, FieldLabel } from "@/components/ui/field";
@@ -62,6 +63,7 @@ export default function SetupGuide({
   const [refreshing, setRefreshing] = useState(false);
   const [installing, setInstalling] = useState(false);
   const [showTailscaleHelp, setShowTailscaleHelp] = useState(false);
+  const [probing, setProbing] = useState(false);
   const { desktop, status, file_access: policy, agent_token_version: tokenVersion } = snapshot;
   const trial = agentTrial(t, policy, selectedAlias);
   const { aliases, alias } = trial;
@@ -187,6 +189,12 @@ export default function SetupGuide({
       execute: async () => (await bridge.run(issue.busy, "set_agent_access", { enabled: true }, issue.done)).ok });
   };
   const openFunnel = (url: string | null) => void run(t("正在打开 Tailscale 授权页"), "open_funnel_url", { url: url ?? FUNNEL_ADMIN_URL });
+  /** 只读地重新诊断 Funnel 前置条件；不会重启连接，也不会执行 tailscale down/up。 */
+  const probeFunnel = async () => {
+    setProbing(true);
+    try { await run(t("正在检查 Funnel 设置"), "probe_funnel"); }
+    finally { setProbing(false); }
+  };
   const installTool = async (tool: "cloudflared") => {
     setInstalling(true);
     setActionError(null);
@@ -282,11 +290,26 @@ export default function SetupGuide({
     } else {
       const funnelBlocked = tailscale && installed && !address
         && (status.funnel_authorization_required === true || !!status.action_url);
+      // CapMap 诊断有结论时按项目给出清单；拿不到（旧版 CLI）时退回原来的三步授权提示。
+      const diagnostics = tailscale && installed && !address ? status.funnel_diagnostics ?? null : null;
+      const capabilitiesKnown = diagnostics?.funnel_capability != null || diagnostics?.https_capability != null;
+      const checklist = diagnostics && (diagnostics.missing.length > 0 || (funnelBlocked && capabilitiesKnown)) ? diagnostics : null;
       const quick = kind === "cloudflare_quick";
+      const quickTunnelFallback = <>
+        <Button className="self-start" size="sm" variant="outline" disabled={busy || !cloudflaredReady} onClick={() => void switchToQuickTunnel()}>
+          {t("现在不设置，直接用测试连接")}
+        </Button>
+        <p>{t("测试连接不用注册也不用域名，但重启后地址会变，需要把新地址再告诉 Pickle。")}</p>
+        {!cloudflaredReady && !development ? installPanel("cloudflared") : null}
+      </>;
       content = <>
         {readConfirmed && !desktop.desired_enabled ? <p>{t("首次试用已确认，当前连接已暂停。")}</p> : null}
         {!installed && !development ? installPanel(tailscale ? "tailscale" : "cloudflared") : null}
-        {funnelBlocked ? <>
+        {checklist ? <>
+          <FunnelChecklist diagnostics={checklist} actionUrl={status.action_url ?? null} busy={busy} probing={probing}
+            onProbe={() => void probeFunnel()} onOpenSetup={openSetup} onOpenFunnel={openFunnel} />
+          {quickTunnelFallback}
+        </> : funnelBlocked ? <>
           <p className="text-foreground">{t("Tailscale Funnel 授权还没完成，连接会停在这一步。按三步就能过：")}</p>
           <ol className="flex list-decimal flex-col gap-1 pl-4">
             <li>{t("打开下面的 Tailscale 授权页。")}</li>
@@ -302,12 +325,20 @@ export default function SetupGuide({
             </Button>
           </div>
           {status.action_url ? <p className="break-all">{status.action_url}</p> : null}
+          <ul className="flex list-disc flex-col gap-1 pl-4">
+            <li>{t("改了策略后，本机可能不会马上生效。必要时请自己在终端运行 tailscale down，再运行 tailscale up（连接会短暂中断，PickleLink 不会自动执行）。")}</li>
+            <li>{t("第一次连接要签发 HTTPS 证书，可能需要几十秒。")}</li>
+            <li>{t("Funnel 域名的 DNS 生效最多需要 10 分钟。")}</li>
+          </ul>
+          <Button className="self-start" size="sm" variant="ghost" disabled={busy || probing} onClick={() => void probeFunnel()}>
+            <RefreshCw data-icon="inline-start" />{probing ? t("正在检测…") : t("再次检查")}
+          </Button>
           <p>{t("测试连接不用注册也不用域名，但重启后地址会变，需要把新地址再告诉 Pickle。")}</p>
           {!cloudflaredReady && !development ? installPanel("cloudflared") : null}
         </> : installed ? <p>{tailscale
           ? t("在 Windows 托盘登录 Tailscale，按提示完成首次 Funnel 授权。")
           : t("当前使用 {0}。开启连接后会生成公网地址。", t(providerLabels[kind]))}</p> : null}
-        {quick && installed && !funnelBlocked ? <p>{t("测试连接：每个应用或电脑重启都会换地址，记得把新地址再告诉 Pickle。")}</p> : null}
+        {quick && installed && !funnelBlocked && !checklist ? <p>{t("测试连接：每个应用或电脑重启都会换地址，记得把新地址再告诉 Pickle。")}</p> : null}
         {desktop.desired_enabled && status.note !== actionError?.message ? <p className="break-words" role="status">{diagnostic(status.note)}</p> : null}
         <div className="flex flex-wrap gap-2">
           {page !== "connection" && !tailscale ? <Button size="sm" variant="outline" onClick={() => onNavigate("connection", "provider")}>{t("查看连接设置")}</Button> : null}

@@ -35,6 +35,9 @@ pub struct TunnelStatus {
     pub action_url: Option<String>,
     /// Tailscale Funnel 尚未授权，界面据此给出“打开授权页 / 改用测试连接”的引导。
     pub funnel_authorization_required: bool,
+    /// `tailscale status --json` 的 `Self.CapMap` 等字段给出的 Funnel 前置条件；
+    /// 拿不到时为空，界面退回旧的单一授权提示。
+    pub funnel_diagnostics: Option<FunnelDiagnostics>,
 }
 impl Default for TunnelStatus {
     fn default() -> Self {
@@ -51,6 +54,7 @@ impl Default for TunnelStatus {
             agent_public_verified: None,
             action_url: None,
             funnel_authorization_required: false,
+            funnel_diagnostics: None,
         }
     }
 }
@@ -62,6 +66,7 @@ pub struct TunnelObservation {
     pub note: String,
     pub action_url: Option<String>,
     pub funnel_authorization_required: bool,
+    pub funnel_diagnostics: Option<FunnelDiagnostics>,
 }
 
 impl TunnelObservation {
@@ -76,16 +81,235 @@ impl TunnelObservation {
     }
 
     /// 需要用户在 Tailscale 管理台完成授权时的观察结果：本地 API 正常，入口未建立。
-    pub(crate) fn funnel_authorization(action_url: Option<String>) -> Self {
+    /// 有诊断结果时按第一项缺失条件给出说明，避免把 ACL / HTTPS 问题说成“去授权页”。
+    pub(crate) fn funnel_authorization(
+        action_url: Option<String>,
+        diagnostics: Option<FunnelDiagnostics>,
+    ) -> Self {
+        let note = diagnostics
+            .as_ref()
+            .and_then(|d| d.missing.first().copied())
+            .map(funnel_block_note)
+            .unwrap_or("Funnel 未启用：需要在 Tailscale 管理台启用 Funnel");
         Self {
             configured: false,
             online: false,
             url: None,
-            note: "Funnel 未启用：需要在 Tailscale 管理台启用 Funnel".into(),
+            note: note.into(),
             action_url,
             funnel_authorization_required: true,
+            funnel_diagnostics: diagnostics,
         }
     }
+}
+
+/// Funnel 能工作前必须满足的条件，按用户应当处理的先后排列。
+#[derive(Debug, Clone, Copy, Serialize, PartialEq, Eq, PartialOrd, Ord)]
+#[serde(rename_all = "snake_case")]
+pub enum FunnelPrerequisite {
+    /// `BackendState` 不是 `Running`，或没有 `Self`。
+    NotSignedIn,
+    /// `Self.Online == false`。
+    NodeOffline,
+    /// 策略文件缺少 `nodeAttrs` 的 `funnel` 属性。
+    AclMissing,
+    /// tailnet 未启用 HTTPS 证书。
+    HttpsMissing,
+    /// `CurrentTailnet.MagicDNSEnabled == false`。
+    MagicDnsDisabled,
+    /// `funnel-ports` 不含 443。
+    PortNotAllowed,
+    /// 能力齐全，但 `AllowFunnel[<节点>:443]` 不是 `true`：需要节点级授权。
+    NodeConsentRequired,
+}
+
+/// 由 `tailscale status --json`（与可选的 `funnel status --json`）得出的诊断。
+/// `None` 表示 CLI 没给出该字段，不当作缺失。
+#[derive(Debug, Clone, Serialize, Default, PartialEq, Eq)]
+pub struct FunnelDiagnostics {
+    pub signed_in: Option<bool>,
+    pub node_online: Option<bool>,
+    pub funnel_capability: Option<bool>,
+    pub https_capability: Option<bool>,
+    pub magic_dns: Option<bool>,
+    pub magic_dns_suffix: Option<String>,
+    pub allowed_ports: Vec<u16>,
+    pub node_funnel_allowed: Option<bool>,
+    /// 按 `FunnelPrerequisite` 顺序排列、不重复。
+    pub missing: Vec<FunnelPrerequisite>,
+    /// 原始 `CapMap` / `Capabilities` 键，只用于调试日志（不含值）。
+    #[serde(skip)]
+    pub capability_keys: Vec<String>,
+}
+
+impl FunnelDiagnostics {
+    /// 能力都已确认（funnel、https 为真且 443 允许）：此时 CLI 仍报 Funnel 未启用，
+    /// 只可能是节点级授权。
+    fn capabilities_confirmed(&self) -> bool {
+        self.funnel_capability == Some(true)
+            && self.https_capability == Some(true)
+            && self.allowed_ports.contains(&443)
+    }
+
+    /// CLI 是否给出了 `CapMap` / `Capabilities`：没有时只能退回文字推测。
+    pub(crate) fn capabilities_known(&self) -> bool {
+        self.funnel_capability.is_some() || self.https_capability.is_some()
+    }
+
+    fn push(&mut self, item: FunnelPrerequisite) {
+        if !self.missing.contains(&item) {
+            self.missing.push(item);
+            self.missing.sort();
+        }
+    }
+}
+
+/// 每种缺失条件对应的一句话状态说明（界面与运行日志使用）。
+pub(crate) fn funnel_block_note(item: FunnelPrerequisite) -> &'static str {
+    match item {
+        FunnelPrerequisite::NotSignedIn => "Tailscale 未登录或未运行",
+        FunnelPrerequisite::NodeOffline => "Tailscale 节点未在线",
+        FunnelPrerequisite::NodeConsentRequired => {
+            "Funnel 未启用：请在 Tailscale 管理台启用 Funnel，或改用测试连接"
+        }
+        _ => "Funnel 前置条件未满足：请按清单在 Tailscale 管理台完成设置",
+    }
+}
+
+/// 识别的能力种类。键既可能是短名（`funnel`、`https`），也可能是完整 URL
+/// （`https://tailscale.com/cap/funnel-ports?ports=443,8443,10000`）。
+#[derive(Debug, PartialEq, Eq)]
+enum Capability {
+    Funnel,
+    Https,
+    FunnelPorts(Vec<u16>),
+}
+
+fn parse_capability(key: &str) -> Option<Capability> {
+    let key = key.trim().to_ascii_lowercase();
+    let (base, query) = match key.split_once('?') {
+        Some((base, query)) => (base, Some(query)),
+        None => (key.as_str(), None),
+    };
+    let base = base
+        .strip_prefix("https://tailscale.com/cap/")
+        .unwrap_or(base)
+        .trim_end_matches('/');
+    match base {
+        "funnel" => Some(Capability::Funnel),
+        "https" => Some(Capability::Https),
+        "funnel-ports" => {
+            let ports = query
+                .into_iter()
+                .flat_map(|q| q.split('&'))
+                .filter_map(|pair| pair.strip_prefix("ports="))
+                .flat_map(|list| list.split(','))
+                .filter_map(|port| port.trim().parse::<u16>().ok())
+                .collect();
+            Some(Capability::FunnelPorts(ports))
+        }
+        _ => None,
+    }
+}
+
+/// 从 `tailscale status --json`（`node`）与 `tailscale funnel status --json`（`serve`）
+/// 得出 Funnel 前置条件。字段缺失记为未知，不让整个诊断失败。
+pub(crate) fn diagnose_funnel(node: &Value, serve: Option<&Value>) -> FunnelDiagnostics {
+    let mut diag = FunnelDiagnostics::default();
+    let me = node.get("Self").filter(|v| v.is_object());
+    let backend = node.get("BackendState").and_then(Value::as_str);
+    diag.signed_in = match (backend, me) {
+        (Some(state), _) => Some(state == "Running" && me.is_some()),
+        (None, None) if node.is_object() => Some(false),
+        _ => None,
+    };
+    if diag.signed_in == Some(false) {
+        // 未登录或已停止时 CapMap 可能是旧的，其余条件不作判断。
+        diag.push(FunnelPrerequisite::NotSignedIn);
+        return diag;
+    }
+    let tailnet = node.get("CurrentTailnet");
+    diag.magic_dns = tailnet
+        .and_then(|t| t.get("MagicDNSEnabled"))
+        .and_then(Value::as_bool);
+    diag.magic_dns_suffix = tailnet
+        .and_then(|t| t.get("MagicDNSSuffix"))
+        .and_then(Value::as_str)
+        .filter(|s| !s.is_empty())
+        .map(str::to_owned);
+    let Some(me) = me else {
+        return diag;
+    };
+    diag.node_online = me.get("Online").and_then(Value::as_bool);
+
+    let cap_map = me.get("CapMap").and_then(Value::as_object);
+    let cap_list = me.get("Capabilities").and_then(Value::as_array);
+    if cap_map.is_some() || cap_list.is_some() {
+        let keys: Vec<String> = cap_map
+            .into_iter()
+            .flat_map(|m| m.keys().cloned())
+            .chain(
+                cap_list
+                    .into_iter()
+                    .flatten()
+                    .filter_map(|v| v.as_str().map(str::to_owned)),
+            )
+            .collect();
+        let mut funnel = false;
+        let mut https = false;
+        let mut ports = vec![];
+        for key in &keys {
+            match parse_capability(key) {
+                Some(Capability::Funnel) => funnel = true,
+                Some(Capability::Https) => https = true,
+                Some(Capability::FunnelPorts(list)) => ports.extend(list),
+                None => {}
+            }
+        }
+        ports.sort_unstable();
+        ports.dedup();
+        diag.funnel_capability = Some(funnel);
+        diag.https_capability = Some(https);
+        diag.allowed_ports = ports;
+        diag.capability_keys = keys;
+    }
+
+    // 节点级授权：看本机 DNS 名对应的 443 入口是否已被允许 Funnel。
+    let host = me
+        .get("DNSName")
+        .and_then(Value::as_str)
+        .map(|name| name.trim_end_matches('.'))
+        .filter(|name| !name.is_empty());
+    if let (Some(serve), Some(host)) = (serve, host) {
+        let key = format!("{host}:443");
+        diag.node_funnel_allowed = match serve["AllowFunnel"].get(&key) {
+            Some(Value::Bool(allowed)) => Some(*allowed),
+            _ if serve["Web"].get(&key).is_some() => Some(false),
+            _ => None,
+        };
+    }
+
+    if diag.node_online == Some(false) {
+        diag.push(FunnelPrerequisite::NodeOffline);
+    }
+    if diag.funnel_capability == Some(false) {
+        diag.push(FunnelPrerequisite::AclMissing);
+    }
+    if diag.https_capability == Some(false) {
+        diag.push(FunnelPrerequisite::HttpsMissing);
+    }
+    if diag.magic_dns == Some(false) {
+        diag.push(FunnelPrerequisite::MagicDnsDisabled);
+    }
+    // 没有 funnel 属性时端口列表必然为空，只报 ACL 缺失，不重复提示端口。
+    if diag.funnel_capability == Some(true) && !diag.allowed_ports.contains(&443) {
+        diag.push(FunnelPrerequisite::PortNotAllowed);
+    }
+    // ACL 缺失时先修 ACL：节点授权页解决不了策略文件问题。
+    if diag.funnel_capability != Some(false) && diag.node_funnel_allowed == Some(false) {
+        diag.push(FunnelPrerequisite::NodeConsentRequired);
+    }
+    diag
 }
 
 /// Tailscale 管理台的「功能」页，可在这里为整个 tailnet 打开 Funnel；
@@ -96,6 +320,8 @@ pub const FUNNEL_ADMIN_URL: &str = "https://login.tailscale.com/admin/settings/f
 pub const HTTPS_ADMIN_URL: &str = "https://login.tailscale.com/admin/dns";
 /// 管理台的机器页：需要逐台编辑节点或调整 ACL 时的入口。
 pub const MACHINES_ADMIN_URL: &str = "https://login.tailscale.com/admin/machines";
+/// 管理台的 Access controls 页（含 JSON editor 标签）：在策略文件里加 `nodeAttrs`。
+pub const ACLS_ADMIN_URL: &str = "https://login.tailscale.com/admin/acls";
 
 fn host_of(url: &str) -> &str {
     url.trim_start_matches("https://")
@@ -222,6 +448,7 @@ pub(crate) fn normalize_funnel_url(raw: &str) -> Option<String> {
         "/admin/settings/features" => Some(FUNNEL_ADMIN_URL.to_owned()),
         "/admin/dns" => Some(HTTPS_ADMIN_URL.to_owned()),
         "/admin/machines" => Some(MACHINES_ADMIN_URL.to_owned()),
+        "/admin/acls" => Some(ACLS_ADMIN_URL.to_owned()),
         _ => None,
     }
 }
@@ -252,8 +479,32 @@ fn funnel_prompt_seen(text: &str) -> bool {
         || lower.contains("funnel is disabled")
 }
 
+/// Tailscale 首次为节点签发 HTTPS 证书时会打印等待提示，可能持续数十秒；
+/// 这不是授权失败。
+pub(crate) fn cert_wait_seen(text: &str) -> bool {
+    let lower = text.to_lowercase();
+    let cert = lower.contains("certificate") || lower.contains("cert ") || lower.contains("acme");
+    cert && [
+        "waiting",
+        "provision",
+        "obtaining",
+        "issuing",
+        "fetching",
+        "requesting",
+        "generating",
+        "may take",
+    ]
+    .iter()
+    .any(|marker| lower.contains(marker))
+}
+
 /// 判断 CLI 输出是否表示“Funnel（或 HTTPS 证书）尚未开通”，需要用户去管理台授权。
+///
+/// 这只是拿不到 `CapMap` 诊断时的兜底推测；证书签发等待不算授权失败。
 pub(crate) fn needs_funnel_authorization(text: &str) -> bool {
+    if cert_wait_seen(text) && !funnel_prompt_seen(text) {
+        return false;
+    }
     let lower = text.to_lowercase();
     let funnel = lower.contains("funnel");
     let https = lower.contains("https") || lower.contains("certificate") || lower.contains("cert");
@@ -424,6 +675,18 @@ pub async fn run_cli_capture_until(
     limit: Duration,
     stop: Option<fn(&str) -> bool>,
 ) -> Result<CliOutput, String> {
+    run_cli_capture_with(exe, args, limit, stop, None).await
+}
+
+/// 输出出现 `extend.0` 认可的内容时，把总等待上限放宽到 `extend.1`（从启动起算）。
+/// 用于首次签发证书这类合法但较慢的阶段。
+pub async fn run_cli_capture_with(
+    exe: &std::path::Path,
+    args: &[&str],
+    limit: Duration,
+    stop: Option<fn(&str) -> bool>,
+    extend: Option<(fn(&str) -> bool, Duration)>,
+) -> Result<CliOutput, String> {
     let mut cmd = command(exe);
     cmd.args(args)
         .stdout(std::process::Stdio::piped())
@@ -440,7 +703,9 @@ pub async fn run_cli_capture_until(
     }
     drop(tx);
     let mut output = CliOutput::default();
-    let deadline = tokio::time::Instant::now() + limit;
+    let started = tokio::time::Instant::now();
+    let mut deadline = started + limit;
+    let mut extended = false;
     loop {
         let remaining = deadline.saturating_duration_since(tokio::time::Instant::now());
         if remaining.is_zero() {
@@ -466,8 +731,15 @@ pub async fn run_cli_capture_until(
                 };
                 target.push_str(&line);
                 target.push('\n');
+                let text = output.combined();
+                if let Some((seen, longer)) = extend
+                    && !extended
+                    && seen(&text)
+                {
+                    extended = true;
+                    deadline = deadline.max(started + longer);
+                }
                 if let Some(stop) = stop {
-                    let text = output.combined();
                     if stop(&text) {
                         let _ = child.start_kill();
                         let _ = tokio::time::timeout(Duration::from_secs(3), child.wait()).await;
@@ -505,9 +777,19 @@ pub struct TunnelManager {
     /// Tailscale Funnel 未授权时拿到的官方启用链接（或管理台兜底链接）。
     funnel_url: Option<String>,
     funnel_required: bool,
+    /// 启动失败时读到的 Funnel 前置条件诊断。
+    funnel_diag: Option<FunnelDiagnostics>,
+    /// `funnel --bg` 正在等待首次签发证书时超时：入口可能稍后才可用，不算授权失败。
+    cert_pending: bool,
 }
 /// Quick Tunnel 从启动到拿到地址的等待上限。
 const QUICK_TUNNEL_TIMEOUT_SECS: u64 = 45;
+/// `tailscale funnel --bg` 的常规等待上限。
+const FUNNEL_APPLY_TIMEOUT_SECS: u64 = 20;
+/// 看到证书签发等待提示后放宽到的上限：首次签发可能需要数十秒。
+const FUNNEL_CERT_TIMEOUT_SECS: u64 = 60;
+/// 证书签发中的状态说明。
+const CERT_PENDING_NOTE: &str = "正在等待 Tailscale 签发 HTTPS 证书，首次连接可能需要数十秒";
 
 impl TunnelManager {
     pub fn new(profile: RuntimeProfile) -> Self {
@@ -522,6 +804,8 @@ impl TunnelManager {
             quick_url: None,
             funnel_url: None,
             funnel_required: false,
+            funnel_diag: None,
+            cert_pending: false,
         }
     }
     fn owner_path(&self) -> PathBuf {
@@ -553,9 +837,10 @@ impl TunnelManager {
             ProviderKind::Tailscale => {
                 let exe =
                     discover_executable(&exe_file_name("tailscale")).ok_or("尚未安装 Tailscale")?;
+                self.cert_pending = false;
                 let status = run_cli_capture(&exe, &["funnel", "status", "--json"]).await?;
                 if !status.success() {
-                    return Err(self.note_funnel_block(status));
+                    return Err(self.note_funnel_block(&exe, status, None).await);
                 }
                 let cfg: Value = serde_json::from_str(&status.stdout)
                     .map_err(|_| "无法解析 Tailscale 配置，未改变入口")?;
@@ -565,18 +850,28 @@ impl TunnelManager {
                 self.current = settings.clone();
                 self.port = port;
                 self.owned = true;
-                let applied = run_cli_capture_until(
+                let applied = run_cli_capture_with(
                     &exe,
                     &["funnel", "--bg", "--https=443", &port.to_string()],
-                    Duration::from_secs(20),
+                    Duration::from_secs(FUNNEL_APPLY_TIMEOUT_SECS),
                     Some(funnel_prompt_seen),
+                    Some((
+                        cert_wait_seen,
+                        Duration::from_secs(FUNNEL_CERT_TIMEOUT_SECS),
+                    )),
                 )
                 .await?;
-                if !applied.success() {
-                    return Err(self.note_funnel_block(applied));
+                let combined = applied.combined();
+                if applied.timed_out && cert_wait_seen(&combined) && !funnel_prompt_seen(&combined)
+                {
+                    // 证书仍在签发：不当作授权失败，交给后续状态轮询确认入口。
+                    self.cert_pending = true;
+                } else if !applied.success() {
+                    return Err(self.note_funnel_block(&exe, applied, Some(&cfg)).await);
                 }
                 self.funnel_required = false;
                 self.funnel_url = None;
+                self.funnel_diag = None;
                 self.quick_url = None;
             }
             ProviderKind::CloudflareQuick => {
@@ -611,6 +906,8 @@ impl TunnelManager {
                 self.quick_url = None;
                 self.funnel_required = false;
                 self.funnel_url = None;
+                self.funnel_diag = None;
+                self.cert_pending = false;
                 match wait_for_quick_tunnel(
                     stdout,
                     stderr,
@@ -654,19 +951,51 @@ impl TunnelManager {
                 self.port = port;
                 self.owned = true;
                 self.quick_url = None;
+                self.funnel_required = false;
+                self.funnel_url = None;
+                self.funnel_diag = None;
+                self.cert_pending = false;
             }
         }
         self.observe().await
     }
-    /// Funnel 未授权时记录官方启用链接，并返回给上层的一句话说明。
-    fn note_funnel_block(&mut self, output: CliOutput) -> String {
+    /// Funnel 启动失败时读取 `CapMap` 诊断，记录官方启用链接，并返回给上层的一句话说明。
+    ///
+    /// 诊断能确认缺失条件时以诊断为准；诊断拿不到结论时才按 CLI 文字推测。
+    async fn note_funnel_block(
+        &mut self,
+        exe: &std::path::Path,
+        output: CliOutput,
+        serve: Option<&Value>,
+    ) -> String {
         let text = output.combined();
-        if !needs_funnel_authorization(&text) {
+        let mut diag = match run_cli(exe, &["status", "--json"]).await {
+            Ok(raw) => serde_json::from_str::<Value>(&raw)
+                .ok()
+                .map(|node| diagnose_funnel(&node, serve)),
+            Err(_) => None,
+        };
+        let guessed = needs_funnel_authorization(&text);
+        if let Some(found) = diag.as_mut()
+            && found.missing.is_empty()
+            && guessed
+            && found.capabilities_confirmed()
+        {
+            // 能力齐全而 CLI 仍提示启用 Funnel：只剩节点级授权。
+            found.push(FunnelPrerequisite::NodeConsentRequired);
+        }
+        let first = diag.as_ref().and_then(|d| d.missing.first().copied());
+        if first.is_none() && !guessed {
+            self.funnel_diag = diag;
             return output.error_summary();
         }
         self.funnel_required = true;
         self.funnel_url = Some(funnel_enable_url(&text).unwrap_or_else(|| FUNNEL_ADMIN_URL.into()));
-        "Funnel 未启用：请在 Tailscale 管理台启用 Funnel，或改用测试连接".into()
+        self.funnel_diag = diag;
+        first
+            .map(funnel_block_note)
+            .unwrap_or("Funnel 未启用：请在 Tailscale 管理台启用 Funnel，或改用测试连接")
+            .into()
     }
     async fn stop_child(&mut self) {
         if let Some(mut child) = self.child.take() {
@@ -714,6 +1043,8 @@ impl TunnelManager {
         self.owned = false;
         self.funnel_required = false;
         self.funnel_url = None;
+        self.funnel_diag = None;
+        self.cert_pending = false;
         if was_owned && self.owner_path().exists() {
             std::fs::remove_file(self.owner_path())
                 .map_err(|_| "入口已停止，但归属记录清理失败")?;
@@ -726,7 +1057,15 @@ impl TunnelManager {
         }
         match self.current.kind {
             ProviderKind::Tailscale => {
-                observe_tailscale(self.port, self.funnel_url.as_deref()).await
+                let mut observed = observe_tailscale(self.port, self.funnel_url.as_deref()).await?;
+                if self.cert_pending {
+                    if observed.configured && observed.online {
+                        self.cert_pending = false;
+                    } else if !observed.funnel_authorization_required {
+                        observed.note = CERT_PENDING_NOTE.into();
+                    }
+                }
+                Ok(observed)
             }
             ProviderKind::CloudflareQuick => {
                 let running = match self.child.as_mut() {
@@ -806,6 +1145,10 @@ impl TunnelManager {
     pub(crate) fn funnel_required(&self) -> bool {
         self.funnel_required
     }
+    /// 最近一次 Funnel 启动失败时的前置条件诊断。
+    pub(crate) fn funnel_diagnostics(&self) -> Option<FunnelDiagnostics> {
+        self.funnel_diag.clone()
+    }
 }
 
 pub(crate) async fn observe_tailscale(
@@ -816,11 +1159,15 @@ pub(crate) async fn observe_tailscale(
     let raw = run_cli(&exe, &["funnel", "status", "--json"]).await?;
     let cfg: Value = serde_json::from_str(&raw).map_err(|_| "Tailscale 状态未知：配置解析失败")?;
     let configured = has_mapping(&cfg, port);
-    // 映射已指向本应用但 Funnel 未允许：正常状态查询不会报错，所以单独判定。
-    let blocked = funnel_not_allowed(&cfg, port);
     let node: Value = serde_json::from_str(&run_cli(&exe, &["status", "--json"]).await?)
         .map_err(|_| "节点状态解析失败")?;
     let online = node["BackendState"] == "Running" && node["Self"]["Online"] == true;
+    // 同一份 status 输出里读出 CapMap 等前置条件，不额外调用 CLI。
+    let diagnostics = diagnose_funnel(&node, Some(&cfg));
+    // 映射已指向本应用但 Funnel 未允许：正常状态查询不会报错，所以单独判定。
+    // 能确认缺失条件时以诊断为准，否则退回旧的映射判定。
+    let blocked =
+        !configured && (!diagnostics.missing.is_empty() || funnel_not_allowed(&cfg, port));
     let url = cfg["Web"].as_object().and_then(|web| {
         web.iter()
             .find(|(host, v)| {
@@ -833,7 +1180,9 @@ pub(crate) async fn observe_tailscale(
         configured,
         online,
         url,
-        note: if !online {
+        note: if let Some(first) = diagnostics.missing.first().filter(|_| blocked) {
+            funnel_block_note(*first).into()
+        } else if !online {
             "Tailscale 节点未在线".into()
         } else if !configured {
             "隧道映射与当前 API 不一致".into()
@@ -847,7 +1196,21 @@ pub(crate) async fn observe_tailscale(
                 .unwrap_or_else(|| FUNNEL_ADMIN_URL.to_owned())
         }),
         funnel_authorization_required: blocked,
+        funnel_diagnostics: Some(diagnostics),
     })
+}
+
+/// 只读地重新诊断 Funnel 前置条件（`probe_funnel` 使用）：不改变任何入口。
+pub(crate) async fn probe_funnel_prerequisites() -> Result<FunnelDiagnostics, String> {
+    let exe = discover_executable(&exe_file_name("tailscale")).ok_or("尚未安装 Tailscale")?;
+    let node: Value = serde_json::from_str(&run_cli(&exe, &["status", "--json"]).await?)
+        .map_err(|_| "节点状态解析失败")?;
+    // funnel status 失败（例如未登录）时只用节点状态诊断。
+    let serve = run_cli(&exe, &["funnel", "status", "--json"])
+        .await
+        .ok()
+        .and_then(|raw| serde_json::from_str::<Value>(&raw).ok());
+    Ok(diagnose_funnel(&node, serve.as_ref()))
 }
 
 /// 已经有指向本应用的 443 转发，但 Tailscale 未允许该主机启用 Funnel。
@@ -1200,9 +1563,360 @@ mod tests {
         ));
         assert!(!funnel_prompt_seen("Success."));
     }
+    use FunnelPrerequisite::*;
+
+    /// 复制到策略文件（HuJSON）里的 `nodeAttrs` 片段：界面（`?raw` 导入）与此处读取同一个文件。
+    const FUNNEL_NODE_ATTRS_SNIPPET: &str =
+        include_str!("../../src/lib/tailscale-funnel-node-attrs.hujson");
+
+    /// `tailscale status --json` 的最小形状：已登录、在线、MagicDNS 开启。
+    fn node_with(caps: Value) -> Value {
+        let mut node = json!({
+            "BackendState": "Running",
+            "CurrentTailnet": {"Name": "example.com", "MagicDNSSuffix": "tail1234.ts.net", "MagicDNSEnabled": true},
+            "Self": {"DNSName": "desk.tail1234.ts.net.", "Online": true},
+        });
+        if !caps.is_null() {
+            node["Self"]["CapMap"] = caps;
+        }
+        node
+    }
+
+    #[test]
+    fn capmap_with_full_url_keys_is_complete() {
+        // ① 完整 URL 键
+        let node = node_with(json!({
+            "https://tailscale.com/cap/funnel": null,
+            "https://tailscale.com/cap/https": null,
+            "https://tailscale.com/cap/funnel-ports?ports=443,8443,10000": null,
+        }));
+        let diag = diagnose_funnel(&node, None);
+        assert_eq!(diag.signed_in, Some(true));
+        assert_eq!(diag.node_online, Some(true));
+        assert_eq!(diag.funnel_capability, Some(true));
+        assert_eq!(diag.https_capability, Some(true));
+        assert_eq!(diag.magic_dns, Some(true));
+        assert_eq!(diag.magic_dns_suffix.as_deref(), Some("tail1234.ts.net"));
+        assert_eq!(diag.allowed_ports, vec![443, 8443, 10000]);
+        assert_eq!(diag.node_funnel_allowed, None);
+        assert!(diag.missing.is_empty());
+        assert!(diag.capabilities_confirmed());
+    }
+
+    #[test]
+    fn capmap_with_short_keys_matches_real_device() {
+        // ② 1.104.7 实机：funnel / https 为短名，端口为完整 URL；大小写不敏感。
+        let node = node_with(json!({
+            "funnel": null,
+            "HTTPS": [],
+            "https://tailscale.com/cap/funnel-ports?ports=443,8443,10000": null,
+            "https://tailscale.com/cap/file-sharing": null,
+        }));
+        let diag = diagnose_funnel(&node, None);
+        assert_eq!(diag.funnel_capability, Some(true));
+        assert_eq!(diag.https_capability, Some(true));
+        assert_eq!(diag.allowed_ports, vec![443, 8443, 10000]);
+        assert!(diag.missing.is_empty());
+        assert_eq!(diag.capability_keys.len(), 4);
+        // 短名 funnel-ports 也接受；旧版 Capabilities 数组同样读取。
+        let mut legacy = node_with(Value::Null);
+        legacy["Self"]["Capabilities"] = json!(["funnel", "https", "funnel-ports?ports=443"]);
+        let diag = diagnose_funnel(&legacy, None);
+        assert_eq!(diag.allowed_ports, vec![443]);
+        assert!(diag.missing.is_empty());
+    }
+
+    #[test]
+    fn capmap_without_funnel_and_https_reports_both() {
+        // ③ 问题报告中的状态：ACL nodeAttrs 与 HTTPS 证书同时缺失。
+        let node = node_with(json!({"https://tailscale.com/cap/file-sharing": null}));
+        let serve = json!({});
+        let diag = diagnose_funnel(&node, Some(&serve));
+        assert_eq!(diag.funnel_capability, Some(false));
+        assert_eq!(diag.https_capability, Some(false));
+        assert_eq!(diag.missing, vec![AclMissing, HttpsMissing]);
+        // ACL 缺失时不先把用户送去节点授权页，也不重复报端口。
+        let serve_only = json!({"Web":{"desk.tail1234.ts.net:443":{"Handlers":{"/":{"Proxy":"http://127.0.0.1:18790"}}}}});
+        let diag = diagnose_funnel(&node, Some(&serve_only));
+        assert_eq!(diag.node_funnel_allowed, Some(false));
+        assert_eq!(diag.missing, vec![AclMissing, HttpsMissing]);
+        // MagicDNS 关闭时一并列出，顺序固定。
+        let mut no_dns = node.clone();
+        no_dns["CurrentTailnet"]["MagicDNSEnabled"] = json!(false);
+        assert_eq!(
+            diagnose_funnel(&no_dns, None).missing,
+            vec![AclMissing, HttpsMissing, MagicDnsDisabled]
+        );
+    }
+
+    #[test]
+    fn funnel_ports_without_443_is_reported() {
+        // ④ funnel-ports 不含 443
+        let node = node_with(json!({
+            "funnel": null,
+            "https": null,
+            "https://tailscale.com/cap/funnel-ports?ports=8443,10000": null,
+        }));
+        let diag = diagnose_funnel(&node, None);
+        assert_eq!(diag.allowed_ports, vec![8443, 10000]);
+        assert_eq!(diag.missing, vec![PortNotAllowed]);
+        // 完全没有 funnel-ports 键同样视为未允许 443。
+        let node = node_with(json!({"funnel": null, "https": null}));
+        assert_eq!(diagnose_funnel(&node, None).missing, vec![PortNotAllowed]);
+    }
+
+    #[test]
+    fn missing_self_means_not_signed_in() {
+        // ⑤ 没有 Self
+        let node = json!({"BackendState": "NeedsLogin"});
+        let diag = diagnose_funnel(&node, None);
+        assert_eq!(diag.signed_in, Some(false));
+        assert_eq!(diag.missing, vec![NotSignedIn]);
+        let node = json!({"BackendState": "Running"});
+        assert_eq!(diagnose_funnel(&node, None).missing, vec![NotSignedIn]);
+        // 连 BackendState 都没有的空对象也算未登录；非对象则完全未知。
+        assert_eq!(diagnose_funnel(&json!({}), None).missing, vec![NotSignedIn]);
+        let unknown = diagnose_funnel(&Value::Null, None);
+        assert_eq!(unknown.signed_in, None);
+        assert!(unknown.missing.is_empty());
+    }
+
+    #[test]
+    fn stopped_backend_means_not_signed_in() {
+        // ⑥ BackendState: "Stopped"（tailscale down 之后）：其余条件不作判断。
+        let mut node = node_with(json!({"https://tailscale.com/cap/file-sharing": null}));
+        node["BackendState"] = json!("Stopped");
+        node["Self"]["Online"] = json!(false);
+        let diag = diagnose_funnel(&node, None);
+        assert_eq!(diag.signed_in, Some(false));
+        assert_eq!(diag.funnel_capability, None);
+        assert_eq!(diag.node_online, None);
+        assert_eq!(diag.missing, vec![NotSignedIn]);
+    }
+
+    #[test]
+    fn absent_capmap_leaves_capabilities_unknown() {
+        // ⑦ CapMap 字段本身不存在：能力未知，不报 ACL / HTTPS / 端口缺失。
+        let node = node_with(Value::Null);
+        let diag = diagnose_funnel(&node, None);
+        assert_eq!(diag.funnel_capability, None);
+        assert_eq!(diag.https_capability, None);
+        assert!(diag.allowed_ports.is_empty());
+        assert!(diag.missing.is_empty());
+        assert!(!diag.capabilities_known());
+        // 能力未知但映射存在且 AllowFunnel 未允许：沿用节点授权判定。
+        let serve = json!({"Web":{"desk.tail1234.ts.net:443":{"Handlers":{"/":{"Proxy":"http://127.0.0.1:18790"}}}},"AllowFunnel":{"desk.tail1234.ts.net:443":false}});
+        assert_eq!(
+            diagnose_funnel(&node, Some(&serve)).missing,
+            vec![NodeConsentRequired]
+        );
+        // 离线节点
+        let mut offline = node.clone();
+        offline["Self"]["Online"] = json!(false);
+        assert_eq!(diagnose_funnel(&offline, None).missing, vec![NodeOffline]);
+    }
+
+    #[test]
+    fn node_consent_is_reported_only_when_capabilities_exist() {
+        let node = node_with(json!({
+            "funnel": null,
+            "https": null,
+            "https://tailscale.com/cap/funnel-ports?ports=443": null,
+        }));
+        let pending = json!({"Web":{"desk.tail1234.ts.net:443":{"Handlers":{"/":{"Proxy":"http://127.0.0.1:18790"}}}},"AllowFunnel":{"desk.tail1234.ts.net:443":false}});
+        let diag = diagnose_funnel(&node, Some(&pending));
+        assert_eq!(diag.node_funnel_allowed, Some(false));
+        assert_eq!(diag.missing, vec![NodeConsentRequired]);
+        let allowed = json!({"AllowFunnel":{"desk.tail1234.ts.net:443":true}});
+        let diag = diagnose_funnel(&node, Some(&allowed));
+        assert_eq!(diag.node_funnel_allowed, Some(true));
+        assert!(diag.missing.is_empty());
+    }
+
+    #[test]
+    fn diagnostics_serialize_with_snake_case_prerequisites() {
+        let node = node_with(json!({}));
+        let value = serde_json::to_value(diagnose_funnel(&node, None)).unwrap();
+        assert_eq!(value["missing"], json!(["acl_missing", "https_missing"]));
+        // 调试用的原始键不发送给界面。
+        assert!(value.get("capability_keys").is_none());
+        let value = serde_json::to_value([
+            NotSignedIn,
+            NodeOffline,
+            MagicDnsDisabled,
+            PortNotAllowed,
+            NodeConsentRequired,
+        ])
+        .unwrap();
+        assert_eq!(
+            value,
+            json!([
+                "not_signed_in",
+                "node_offline",
+                "magic_dns_disabled",
+                "port_not_allowed",
+                "node_consent_required"
+            ])
+        );
+    }
+
+    #[test]
+    fn capability_keys_parse_short_and_full_forms() {
+        assert_eq!(parse_capability("funnel"), Some(Capability::Funnel));
+        assert_eq!(
+            parse_capability("https://tailscale.com/cap/funnel"),
+            Some(Capability::Funnel)
+        );
+        assert_eq!(parse_capability("HTTPS"), Some(Capability::Https));
+        assert_eq!(
+            parse_capability("https://tailscale.com/cap/https"),
+            Some(Capability::Https)
+        );
+        assert_eq!(
+            parse_capability("https://tailscale.com/cap/funnel-ports?ports=443,8443,10000"),
+            Some(Capability::FunnelPorts(vec![443, 8443, 10000]))
+        );
+        assert_eq!(
+            parse_capability("funnel-ports?ports=443,abc,70000"),
+            Some(Capability::FunnelPorts(vec![443]))
+        );
+        assert_eq!(
+            parse_capability("https://tailscale.com/cap/file-sharing"),
+            None
+        );
+        assert_eq!(parse_capability("https://example.com/cap/funnel"), None);
+        assert_eq!(parse_capability("funnelx"), None);
+    }
+
+    /// 去掉 HuJSON 里数组 / 对象结尾前的尾随逗号，交给严格 JSON 解析器检查结构。
+    fn strip_trailing_commas(text: &str) -> String {
+        let mut out = String::with_capacity(text.len());
+        let chars: Vec<char> = text.chars().collect();
+        for (index, c) in chars.iter().enumerate() {
+            if *c == ',' {
+                let next = chars[index + 1..].iter().find(|c| !c.is_whitespace());
+                // 结尾括号用转义写出，避免 scripts/check-messages.mjs 的括号计数失衡。
+                if matches!(next, Some('\u{5d}') | Some('\u{7d}')) {
+                    continue;
+                }
+            }
+            out.push(*c);
+        }
+        out
+    }
+
+    #[test]
+    fn node_attrs_snippet_matches_docs_and_lands_at_top_level() {
+        // Windows 检出可能把文件换成 CRLF：比较前统一成 LF，与平台无关。
+        let lf = |text: &str| text.replace("\r\n", "\n");
+        let documented = "\"nodeAttrs\": [\n\t{\n\t\t\"target\": [\"autogroup:member\"],\n\t\t\"attr\":   [\"funnel\"],\n\t},\n],";
+        let snippet = lf(FUNNEL_NODE_ATTRS_SNIPPET);
+        assert_eq!(snippet.trim_end(), lf(documented));
+        // 四份 README 的排障章节使用同一段文本。
+        for (name, readme) in [
+            ("README.md", include_str!("../../../README.md")),
+            ("README.en.md", include_str!("../../../README.en.md")),
+            ("README.zh-CN.md", include_str!("../../../README.zh-CN.md")),
+            ("README.ja.md", include_str!("../../../README.ja.md")),
+        ] {
+            assert!(lf(readme).contains(&lf(documented)), "{name}");
+        }
+        // 粘到策略文件 grants 后面：nodeAttrs 应位于最外层。
+        let policy = format!(
+            "{{\n\"grants\": [\n\t{{\"src\": [\"*\"], \"dst\": [\"*\"], \"ip\": [\"*\"]}},\n],\n{}\n}}",
+            snippet.trim_end()
+        );
+        let parsed: Value = serde_json::from_str(&strip_trailing_commas(&policy)).unwrap();
+        assert_eq!(
+            parsed["nodeAttrs"],
+            json!([{"target": ["autogroup:member"], "attr": ["funnel"]}])
+        );
+        assert!(parsed["grants"].is_array());
+    }
+
+    #[test]
+    fn acl_editor_link_is_allowed_but_other_admin_pages_are_not() {
+        assert_eq!(ACLS_ADMIN_URL, "https://login.tailscale.com/admin/acls");
+        assert_eq!(
+            normalize_funnel_url("https://login.tailscale.com/admin/acls").as_deref(),
+            Some(ACLS_ADMIN_URL)
+        );
+        assert_eq!(
+            normalize_funnel_url("https://console.tailscale.com/admin/acls").as_deref(),
+            Some(ACLS_ADMIN_URL)
+        );
+        for rejected in [
+            "https://login.tailscale.com/admin/acls/../users",
+            "https://login.tailscale.com/admin/acls/file",
+            "https://login.tailscale.com/admin/users",
+            "https://login.tailscale.com/admin/settings/keys",
+            "http://login.tailscale.com/admin/acls",
+            "https://example.com/admin/acls",
+            "https://user@login.tailscale.com/admin/acls",
+        ] {
+            assert_ne!(
+                normalize_funnel_url(rejected).as_deref(),
+                Some(ACLS_ADMIN_URL),
+                "{rejected}"
+            );
+        }
+        assert_eq!(
+            normalize_funnel_url("https://login.tailscale.com/admin/users"),
+            None
+        );
+    }
+
+    #[test]
+    fn certificate_wait_is_not_an_authorization_failure() {
+        let waiting = "Waiting for Tailscale to provision a TLS certificate for desk.tail1234.ts.net...\nThis may take up to a minute.";
+        assert!(cert_wait_seen(waiting));
+        assert!(!needs_funnel_authorization(waiting));
+        assert!(!funnel_prompt_seen(waiting));
+        assert!(cert_wait_seen("obtaining certificate via ACME"));
+        // 证书提示与 Funnel 未启用同时出现时仍按授权问题处理。
+        let both = "Funnel is not enabled on your tailnet.\nWaiting for certificate...";
+        assert!(needs_funnel_authorization(both));
+        // HTTPS 证书未启用不是“等待签发”。
+        assert!(!cert_wait_seen(
+            "Funnel not available; HTTPS must be enabled."
+        ));
+        assert!(needs_funnel_authorization(
+            "Funnel not available; HTTPS must be enabled."
+        ));
+    }
+
+    #[test]
+    fn block_notes_follow_the_first_missing_prerequisite() {
+        let diag = FunnelDiagnostics {
+            missing: vec![AclMissing, HttpsMissing],
+            ..Default::default()
+        };
+        let observed = TunnelObservation::funnel_authorization(None, Some(diag.clone()));
+        assert_eq!(
+            observed.note,
+            "Funnel 前置条件未满足：请按清单在 Tailscale 管理台完成设置"
+        );
+        assert_eq!(observed.funnel_diagnostics, Some(diag));
+        let consent = FunnelDiagnostics {
+            missing: vec![NodeConsentRequired],
+            ..Default::default()
+        };
+        assert_eq!(
+            TunnelObservation::funnel_authorization(None, Some(consent)).note,
+            "Funnel 未启用：请在 Tailscale 管理台启用 Funnel，或改用测试连接"
+        );
+        assert_eq!(funnel_block_note(NotSignedIn), "Tailscale 未登录或未运行");
+        assert_eq!(funnel_block_note(NodeOffline), "Tailscale 节点未在线");
+        assert_eq!(
+            TunnelObservation::funnel_authorization(None, None).note,
+            "Funnel 未启用：需要在 Tailscale 管理台启用 Funnel"
+        );
+    }
+
     #[test]
     fn funnel_authorization_observation_carries_action_link() {
-        let observed = TunnelObservation::funnel_authorization(Some(FUNNEL_ADMIN_URL.to_owned()));
+        let observed =
+            TunnelObservation::funnel_authorization(Some(FUNNEL_ADMIN_URL.to_owned()), None);
         assert!(observed.funnel_authorization_required);
         assert_eq!(observed.action_url.as_deref(), Some(FUNNEL_ADMIN_URL));
         assert!(!observed.configured && !observed.online && observed.url.is_none());

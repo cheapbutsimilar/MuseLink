@@ -25,11 +25,27 @@ export interface FileAccessPolicy {
   disks?: string[] | null;
 }
 
+/** Funnel 前置条件，顺序与后端 `FunnelPrerequisite` 一致。 */
+export type FunnelPrerequisite = "not_signed_in" | "node_offline" | "acl_missing" | "https_missing"
+  | "magic_dns_disabled" | "port_not_allowed" | "node_consent_required";
+/** `tailscale status --json` 的 `Self.CapMap` 等得出的诊断；`null` 表示 CLI 没给出该字段。 */
+export interface FunnelDiagnostics {
+  signed_in: boolean | null;
+  node_online: boolean | null;
+  funnel_capability: boolean | null;
+  https_capability: boolean | null;
+  magic_dns: boolean | null;
+  magic_dns_suffix: string | null;
+  allowed_ports: number[];
+  node_funnel_allowed: boolean | null;
+  missing: FunnelPrerequisite[];
+}
 export interface TunnelStatus {
   health: "Up" | "Degraded" | "Down" | "Paused" | "Unknown" | "Starting" | "Stopping" | "Conflict";
   api_up: boolean; funnel_up: boolean; url: string | null; enabled: boolean;
   last_check: string; note: string; api_port: number; public_verified: boolean | null; agent_public_verified: boolean | null;
   action_url?: string | null; funnel_authorization_required?: boolean;
+  funnel_diagnostics?: FunnelDiagnostics | null;
 }
 export type DeviceNameUpdate = { id: string; pending: boolean };
 export type ExecMode = "direct" | "powershell" | "cmd";

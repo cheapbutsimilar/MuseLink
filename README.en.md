@@ -96,7 +96,7 @@ For the default connection method, install [Tailscale](https://tailscale.com/dow
 
 1. On **Overview** or **Connection**, select **Start guide**.
 2. Choose the folders or drives to authorize. All available local fixed drives are selected by default in drive mode. Open the menu to narrow the selection.
-3. Generate a Pickle token. Follow the guide to authorize Funnel, start the connection, and verify the public endpoint. If Funnel authorization blocks you, open the Tailscale authorization page from the guide, or finish setup right away with a Cloudflare quick tunnel (no sign-up or domain; the address changes on restart).
+3. Generate a Pickle token. Follow the guide to authorize Funnel, start the connection, and verify the public endpoint. If Funnel blocks you, follow the readiness checklist in the guide, which shows a separate fix for each ✗ item (policy file `nodeAttrs`, HTTPS certificates, MagicDNS, node approval; see [Troubleshooting](#troubleshooting)), or finish setup right away with a Cloudflare quick tunnel (no sign-up or domain; the address changes on restart).
 4. Save a device name for this computer. Under **Connection**, select **Copy connection instructions** and paste the snippet into the Pickle chat. It contains the device name, the tunnel HTTPS URL, a `<PICKLELINK_TOKEN>` placeholder with token-handling rules, the endpoint summary, and ready-to-run `curl` / Python examples. It never contains the token itself.
 5. When Pickle asks for the token, select **Copy Pickle token** and paste it. Pickle should call `GET /agent/v1/health` first.
 6. Choose a non-sensitive file within the authorized scope and check the contents Pickle returns.
@@ -104,6 +104,37 @@ For the default connection method, install [Tailscale](https://tailscale.com/dow
 When connecting several computers, give each one a distinct device name, its own connection instructions, and its own token. Ask Pickle for the device by name, for example, “Find `hello.txt` on Laptop.” To rename a connected device, save the new name under **Connection**, then copy the rename instructions and paste them into Pickle. The pending status clears when Pickle sends its confirmation. You can also check the new name in Pickle and confirm it manually under **Connection**.
 
 File indexing starts in the background after you first save permissions. Manage local data, file index usage/rebuilds, log cleanup/export, and token rotation/revocation under **Settings → Data**. Configure display language, silent startup launch, and minimize-to-tray on close under **Settings → General**.
+
+## Troubleshooting
+
+### Tailscale Funnel stops at setup step 2/4
+
+Step 2/4, "Set up public access", reads `Self.CapMap` and related fields from `tailscale status --json` and shows what is missing as a ✓/✗ checklist. Fix only the ✗ items, top to bottom, then press **Check again**. Check again only reads status; it never changes the connection or your Tailscale settings.
+
+| Item | Cause | Fix |
+| --- | --- | --- |
+| Signed in to Tailscale | Not signed in, or Tailscale isn't running | Sign in from the system tray and stay connected (**Windows sign-in instructions**). |
+| This device is online | This PC isn't connected to the tailnet | Check the network and reconnect from the tray. |
+| Policy file allows Funnel (nodeAttrs) | The policy file has no `funnel` node attribute | **Open the policy JSON editor** → in Access controls → JSON editor, paste the snippet below at the top level (for example after `grants`) and save. |
+| HTTPS certificates enabled | HTTPS certificates are off for the tailnet | **Open DNS settings** → Network → DNS → HTTPS Certificates → Enable HTTPS |
+| MagicDNS enabled | MagicDNS is off | Turn on MagicDNS from **Open DNS settings**. |
+| Funnel allows port 443 | The Funnel ports granted to this device don't include 443 | Include 443 in the policy file's Funnel ports (`ports`). |
+| This device is approved for Funnel | Everything above is ready, but this device isn't allowed to use Funnel yet | Allow it on **Open the node approval page** (`/f/funnel?node=…`). |
+
+```json
+"nodeAttrs": [
+	{
+		"target": ["autogroup:member"],
+		"attr":   ["funnel"],
+	},
+],
+```
+
+- The policy file is HuJSON, so trailing commas are fine. The node approval page cannot fix a missing `nodeAttrs` entry or disabled HTTPS certificates, so open the page that matches each ✗ item.
+- Policy changes may not reach this device right away. If needed, run `tailscale down` and then `tailscale up` in a terminal yourself. The connection drops briefly, so PickleLink never runs these for you.
+- The first connection has to issue an HTTPS certificate and can take tens of seconds. The app shows this as waiting for the certificate, not as an authorization failure.
+- DNS for the Funnel domain can take up to 10 minutes to propagate.
+- If you can't set this up right now, **Skip setup and use the test connection** gets you connected with a Cloudflare quick tunnel first.
 
 ## API quick reference
 

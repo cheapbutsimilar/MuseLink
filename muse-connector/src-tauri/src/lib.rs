@@ -465,6 +465,14 @@ fn open_funnel_url(url: String, app: tauri::AppHandle) -> Result<(), String> {
         .open_url(url, None::<&str>)
         .map_err(|_| "无法打开授权页面".into())
 }
+/// 只读地重新检查 Tailscale Funnel 前置条件（CapMap、HTTPS、MagicDNS、节点授权），
+/// 刷新状态后返回诊断。不会启动、停止或修改任何入口，也不会执行 `tailscale down/up`。
+#[tauri::command]
+async fn probe_funnel(
+    state: tauri::State<'_, Services>,
+) -> Result<tunnel::FunnelDiagnostics, String> {
+    state.probe_funnel().await
+}
 #[tauri::command]
 async fn install_tool(tool: String, state: tauri::State<'_, Services>) -> Result<String, String> {
     // 用户点按钮才会执行；目前只支持用 winget 安装 cloudflared。
@@ -532,6 +540,8 @@ fn open_tool_setup(tool: String, app: tauri::AppHandle) -> Result<(), String> {
             }
         }
         "tailscale_funnel" => "https://tailscale.com/docs/features/tailscale-funnel#enable-funnel",
+        // Access controls（含 JSON editor）：在策略文件里加入 Funnel 的 nodeAttrs。
+        "tailscale_acls" => tunnel::ACLS_ADMIN_URL,
         "cloudflared" => {
             "https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/downloads/"
         }
@@ -922,6 +932,7 @@ pub fn run() {
             open_tool_setup,
             install_tool,
             open_funnel_url,
+            probe_funnel,
             cloudflare_action,
             test_public_connection,
             updater::check_updates,

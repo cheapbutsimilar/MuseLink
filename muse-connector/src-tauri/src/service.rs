@@ -106,6 +106,8 @@ pub struct ServiceController {
     /// Funnel 未授权时 CLI 打印的节点级授权链接；CLI 只在启动尝试时输出一次，
     /// 后续状态轮询继续沿用它，避免界面上的链接退回管理台首页。
     funnel_link: std::sync::Mutex<Option<String>>,
+    /// 最近一次写进调试日志的 CapMap 键，避免每次轮询都重复记录。
+    funnel_cap_keys: std::sync::Mutex<Option<Vec<String>>>,
     run_id: String,
     port_override: Option<u16>,
     pub exiting: AtomicBool,
@@ -212,6 +214,7 @@ impl ServiceController {
             setup_error: RwLock::new(setup_error),
             tools: std::sync::Mutex::new(None),
             funnel_link: std::sync::Mutex::new(None),
+            funnel_cap_keys: std::sync::Mutex::new(None),
             run_id: format!(
                 "{}-{}",
                 std::process::id(),
@@ -511,6 +514,7 @@ impl ServiceController {
             agent_public_verified: None,
             action_url: observation.action_url,
             funnel_authorization_required: observation.funnel_authorization_required,
+            funnel_diagnostics: observation.funnel_diagnostics,
         };
         let mut log_note = None;
         self.status.send_modify(|previous| {
@@ -584,6 +588,50 @@ impl ServiceController {
     }
     fn forget_funnel_link(&self) {
         self.remember_funnel_link(None);
+    }
+    /// 把诊断时看到的 CapMap 键（不含值）记入调试日志；与上次相同则跳过。
+    fn log_funnel_capabilities(&self, diagnostics: Option<&crate::tunnel::FunnelDiagnostics>) {
+        let Some(diagnostics) = diagnostics else {
+            return;
+        };
+        let keys = diagnostics.capability_keys.clone();
+        let changed = match self.funnel_cap_keys.lock() {
+            Ok(mut last) if last.as_ref() != Some(&keys) => {
+                *last = Some(keys.clone());
+                true
+            }
+            _ => false,
+        };
+        if changed {
+            self.logs.runtime_entry(
+                "debug",
+                &format!("Tailscale CapMap keys: [{}]", keys.join(", ")),
+            );
+        }
+    }
+    /// 只读地重新诊断 Funnel 前置条件并刷新状态，不启动、不停止、不改变入口。
+    pub async fn probe_funnel(&self) -> Result<crate::tunnel::FunnelDiagnostics, String> {
+        self.profile.require_production()?;
+        if self.desktop_state().provider.kind != crate::profile::ProviderKind::Tailscale {
+            return Err("当前连接方式不是 Tailscale Funnel".into());
+        }
+        let diagnostics = crate::tunnel::probe_funnel_prerequisites().await?;
+        self.log_funnel_capabilities(Some(&diagnostics));
+        let required = !diagnostics.missing.is_empty();
+        let updated = diagnostics.clone();
+        self.status.send_modify(|status| {
+            if status.funnel_up {
+                // 入口已经可用时只更新诊断，不把状态改成“需要授权”。
+                status.funnel_diagnostics = Some(updated);
+                return;
+            }
+            // 诊断给不出结论（旧版 CLI 没有 CapMap）时保留原来的兜底判定。
+            status.funnel_authorization_required =
+                required || (status.funnel_authorization_required && !updated.capabilities_known());
+            status.funnel_diagnostics = Some(updated);
+            status.last_check = now_iso();
+        });
+        Ok(diagnostics)
     }
     async fn supervise_with<Fut>(&self, probe: impl FnOnce(u16) -> Fut)
     where
@@ -763,11 +811,19 @@ impl ServiceController {
             Err(error) => {
                 self.invalidate_tool_status();
                 // Funnel 未授权时给出可点击的启用链接，而不是只留在错误文字里。
+                let diagnostics = runtime.tunnel.funnel_diagnostics();
+                self.log_funnel_capabilities(diagnostics.as_ref());
                 let observation = if runtime.tunnel.funnel_required() {
                     self.remember_funnel_link(runtime.tunnel.action_url());
-                    TunnelObservation::funnel_authorization(runtime.tunnel.action_url())
+                    TunnelObservation::funnel_authorization(
+                        runtime.tunnel.action_url(),
+                        diagnostics,
+                    )
                 } else {
-                    Default::default()
+                    TunnelObservation {
+                        funnel_diagnostics: diagnostics,
+                        ..Default::default()
+                    }
                 };
                 let note = if observation.note.is_empty() {
                     format!("本地 API 正常，隧道不可用：{error}")
