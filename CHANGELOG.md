@@ -4,7 +4,7 @@
 
 本文件记录 PickleLink / Pickle连接器（基于 [Aenvo/MuseLink](https://github.com/Aenvo/MuseLink) 的分支，v0.3.1 及更早条目为上游 MuseLink 的历史记录）的功能更新、安全加固与问题修复，随版本发布与推送同步维护。
 
-## [未发布]
+## [v0.3.4] - 2026-12-02
 
 ### 问题修复
 - **Tailscale Funnel 停在首次配置 2/4 时，能分清具体缺了哪项设置**：此前应用只按 CLI 输出里的关键词判断，策略文件缺少 `nodeAttrs`、HTTPS 证书未启用和节点未授权都显示同一段「打开授权页 → 重试」提示，而节点授权页解决不了前两种问题，用户会在「打开权限页 → 重试」之间反复循环。现在应用读取 `tailscale status --json` 的 `Self.CapMap`（兼容短名 `funnel` / `https` 与完整 URL 键，以及旧版 `Capabilities` 数组）、`CurrentTailnet.MagicDNSEnabled` 与 `funnel status --json` 的 `AllowFunnel`，区分「未登录 / 节点离线 / 策略文件缺少 nodeAttrs / HTTPS 证书未启用 / MagicDNS 未开启 / 443 端口未允许 / 需要节点授权」，拿不到诊断时才退回原来的关键词判断。

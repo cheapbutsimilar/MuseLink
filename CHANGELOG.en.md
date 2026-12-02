@@ -4,7 +4,7 @@
 
 This changelog tracks feature updates, security hardening, and bug fixes for PickleLink (a fork of [Aenvo/MuseLink](https://github.com/Aenvo/MuseLink); entries up to v0.3.1 are upstream MuseLink history), kept in sync with repository pushes and releases.
 
-## [Unreleased]
+## [v0.3.4] - 2026-12-02
 
 ### Fixes
 - **Tailscale Funnel stuck at setup step 2/4 now tells you which setting is missing**: The app used to guess from keywords in the CLI output, so a policy file without `nodeAttrs`, disabled HTTPS certificates, and a node that wasn't approved all showed the same "open the authorization page → retry" prompt. The node approval page can't fix the first two, so users looped between opening the page and retrying. The app now reads `Self.CapMap` from `tailscale status --json` (short `funnel` / `https` keys and full URL keys, plus the older `Capabilities` array), `CurrentTailnet.MagicDNSEnabled`, and `AllowFunnel` from `funnel status --json`, and distinguishes not signed in / node offline / policy file missing nodeAttrs / HTTPS certificates off / MagicDNS off / port 443 not allowed / node approval needed. The keyword guess remains only as a fallback when no diagnosis is available.
