@@ -96,7 +96,7 @@ For the default connection method, install [Tailscale](https://tailscale.com/dow
 
 1. On **Overview** or **Connection**, select **Start guide**.
 2. Choose the folders or drives to authorize. All available local fixed drives are selected by default in drive mode. Open the menu to narrow the selection.
-3. Generate a Pickle token. Follow the guide to authorize Funnel, start the connection, and verify the public endpoint. If Funnel blocks you, follow the readiness checklist in the guide, which shows a separate fix for each ✗ item (policy file `nodeAttrs`, HTTPS certificates, MagicDNS, node approval; see [Troubleshooting](#troubleshooting)), or finish setup right away with a Cloudflare quick tunnel (no sign-up or domain; the address changes on restart).
+3. Generate a Pickle token. Follow the guide to authorize Funnel and start the connection; the app confirms the public entry from the local file service and the Funnel mapping alone. A router's hairpin NAT can make the optional self-check from this PC to its own public address fail without affecting outside access, and the real outside connection is confirmed automatically when Pickle first connects. If Funnel blocks you, follow the readiness checklist in the guide, which shows a separate fix for each ✗ item (policy file `nodeAttrs`, HTTPS certificates, MagicDNS, node approval; see [Troubleshooting](#troubleshooting)), or finish setup right away with a Cloudflare quick tunnel (no sign-up or domain; the address changes on restart).
 4. Save a device name for this computer. Under **Connection**, select **Copy connection instructions** and paste the snippet into the Pickle chat. It contains the device name, the tunnel HTTPS URL, a `<PICKLELINK_TOKEN>` placeholder with token-handling rules, the endpoint summary, and ready-to-run `curl` / Python examples. It never contains the token itself.
 5. When Pickle asks for the token, select **Copy Pickle token** and paste it. Pickle should call `GET /agent/v1/health` first.
 6. Choose a non-sensitive file within the authorized scope and check the contents Pickle returns.
@@ -134,6 +134,7 @@ Step 2/4, "Set up public access", reads `Self.CapMap` and related fields from `t
 - Policy changes may not reach this device right away. If needed, run `tailscale down` and then `tailscale up` in a terminal yourself. The connection drops briefly, so PickleLink never runs these for you.
 - The first connection has to issue an HTTPS certificate and can take tens of seconds. The app shows this as waiting for the certificate, not as an authorization failure.
 - DNS for the Funnel domain can take up to 10 minutes to propagate.
+- If the public entry is ready but only the optional self-check from this PC to its own public address fails, it is almost always the router's hairpin NAT (loopback). Outside access still works, so go ahead and connect Pickle; the real check completes automatically when Pickle first connects.
 - If you can't set this up right now, **Skip setup and use the test connection** gets you connected with a Cloudflare quick tunnel first.
 
 ## API quick reference

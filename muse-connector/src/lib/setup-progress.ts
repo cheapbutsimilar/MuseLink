@@ -50,6 +50,22 @@ export function publicAddress(snapshot: Snapshot) {
   return null;
 }
 
+/**
+ * 公网入口已在本机确认：本地文件服务健康，且隧道映射（Tailscale Funnel 的
+ * AllowFunnel + 443 转发）指向本机端口。
+ *
+ * 家用路由器的 hairpin NAT 限制会让「本机回连自己的公网地址」失败，而外部访问
+ * 完全正常，所以首次配置以这个本机确认为准，不拿自测外链当门槛。
+ */
+export function publicEntryReady(snapshot: Snapshot) {
+  return publicAddress(snapshot) !== null && snapshot.status.entry_ready !== false;
+}
+
+/** 真正经隧道进来的已鉴权请求数；大于 0 表示外部客户端（如 Pickle）已经接入。 */
+export function publicEntryRequests(snapshot: Snapshot) {
+  return snapshot.stats.public_entry?.requests ?? 0;
+}
+
 export function setupRootTarget(alias: string) {
   return `setup-root-${encodeURIComponent(alias)}`;
 }

@@ -16,7 +16,8 @@ export function connectionPresentation(t: Translate, snapshot: Snapshot | null, 
   if (status.health === "Degraded") return { label: t("连接需要检查"), tone: "warning", pending: false };
   if (status.health === "Paused") return { label: t("已暂停"), tone: "neutral", pending: false };
   if (status.health === "Up" && status.api_up && status.funnel_up) {
-    if ((snapshot.agent_ready ? status.agent_public_verified : status.public_verified) === false) return { label: t("公网检查未通过"), tone: "warning", pending: false };
+    // 本机自查只是参考：共享器回环限制会让它失败而外部访问正常，所以徽章按
+    // 「入口已就绪」显示，不再把它报成需要处理的异常。
     return { label: snapshot.profile === "development" ? t("模拟已连接") : t("已连接"), tone: "success", pending: false };
   }
   return { label: status.health === "Unknown" ? t("状态待确认") : t("连接尚未就绪"), tone: "warning", pending: false };

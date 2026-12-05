@@ -29,8 +29,17 @@ pub struct TunnelStatus {
     pub last_check: String,
     pub note: String,
     pub api_port: u16,
+    /// 本机自查（经公网地址回连）的结果。只在界面里作为参考显示：家宽路由器的
+    /// hairpin NAT 限制会让它失败，而外部访问依旧正常。
     pub public_verified: Option<bool>,
     pub agent_public_verified: Option<bool>,
+    /// 公网入口已在本机确认：本地文件服务健康，且隧道映射（Tailscale Funnel 的
+    /// `AllowFunnel` + 443 HTTPS 转发 / Cloudflare 隧道）指向本应用端口。
+    /// 首次配置的「准备公网连接」以它为准，不再依赖自测外链。
+    pub entry_ready: bool,
+    /// 本机自查因网络层失败（连接 / 超时 / DNS），常见于共享器回环限制；
+    /// 界面只给提示，不当作入口故障。
+    pub loopback_limited: bool,
     /// 当前故障可以通过打开这个页面解决时给出的链接（例如 Tailscale Funnel 启用页）。
     pub action_url: Option<String>,
     /// Tailscale Funnel 尚未授权，界面据此给出“打开授权页 / 改用测试连接”的引导。
@@ -52,6 +61,8 @@ impl Default for TunnelStatus {
             api_port: 0,
             public_verified: None,
             agent_public_verified: None,
+            entry_ready: false,
+            loopback_limited: false,
             action_url: None,
             funnel_authorization_required: false,
             funnel_diagnostics: None,

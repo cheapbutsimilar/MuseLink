@@ -510,6 +510,8 @@ impl ServiceController {
             last_check: now_iso(),
             note,
             api_port: port,
+            entry_ready: api_up && observation.configured && observation.online,
+            loopback_limited: false,
             public_verified: None,
             agent_public_verified: None,
             action_url: observation.action_url,
@@ -529,6 +531,7 @@ impl ServiceController {
             {
                 next.public_verified = previous.public_verified;
                 next.agent_public_verified = previous.agent_public_verified;
+                next.loopback_limited = previous.loopback_limited;
                 if previous.public_verified.is_some() {
                     next.note = previous.note.clone();
                 }
@@ -1198,10 +1201,12 @@ impl ServiceController {
         &self,
         expected: &TunnelStatus,
         success: bool,
+        loopback_limited: bool,
         note: &str,
     ) -> Result<(), String> {
         self.record_public_result(expected, |status| {
             status.public_verified = Some(success);
+            status.loopback_limited = loopback_limited;
             status.note = note.into();
         })
     }
@@ -1217,6 +1222,7 @@ impl ServiceController {
         credential: &str,
         policy: &AccessPolicy,
         success: bool,
+        loopback_limited: bool,
     ) -> Result<(), String> {
         let _update = self.access_update.lock().await;
         if self.access.policy().as_ref() != Some(policy)
@@ -1226,7 +1232,8 @@ impl ServiceController {
             return Err("授权或令牌在测试期间已变化，请重新测试".into());
         }
         self.record_public_result(expected, |status| {
-            status.agent_public_verified = Some(success)
+            status.agent_public_verified = Some(success);
+            status.loopback_limited = loopback_limited;
         })
     }
 
@@ -2024,7 +2031,7 @@ mod tests {
         );
         let expected = controller.status();
         controller
-            .mark_public_result(&expected, true, "verified")
+            .mark_public_result(&expected, true, false, "verified")
             .unwrap();
         controller.publish(
             Health::Up,
@@ -2044,11 +2051,64 @@ mod tests {
         );
         assert!(
             controller
-                .mark_public_result(&expected, true, "stale")
+                .mark_public_result(&expected, true, false, "stale")
                 .is_err()
         );
         controller.publish(Health::Up, true, observation, "configured".into(), 1234);
         assert_eq!(controller.status().public_verified, None);
+        drop(controller);
+        std::fs::remove_dir_all(home).unwrap();
+    }
+
+    #[tokio::test]
+    async fn entry_ready_comes_from_local_confirmation_not_the_self_check() {
+        let profile = profile();
+        let home = profile.home.clone();
+        let controller = ServiceController::open_inner(profile, Some(0));
+        let observation = TunnelObservation {
+            configured: true,
+            online: true,
+            url: Some("https://test.ts.net".into()),
+            note: "configured".into(),
+            ..Default::default()
+        };
+        controller.publish(
+            Health::Up,
+            true,
+            observation.clone(),
+            "configured".into(),
+            1234,
+        );
+        let expected = controller.status();
+        // 本地 API 健康 + Funnel 映射已指向本端口：不需要任何外链自测。
+        assert!(expected.entry_ready);
+        assert_eq!(expected.public_verified, None);
+        // 共享器 hairpin NAT 让本机回连失败，只留下提示，不推翻入口状态。
+        controller
+            .mark_public_result(&expected, false, true, "loopback limited")
+            .unwrap();
+        assert!(controller.status().entry_ready);
+        assert!(controller.status().loopback_limited);
+        controller.publish(
+            Health::Up,
+            true,
+            observation.clone(),
+            "configured".into(),
+            1234,
+        );
+        assert!(controller.status().loopback_limited);
+        // 入口变了（例如换了地址）就不再沿用旧的提示。
+        controller.publish(
+            Health::Up,
+            true,
+            TunnelObservation {
+                url: Some("https://other.ts.net".into()),
+                ..observation
+            },
+            "configured".into(),
+            1234,
+        );
+        assert!(!controller.status().loopback_limited);
         drop(controller);
         std::fs::remove_dir_all(home).unwrap();
     }
@@ -2085,10 +2145,10 @@ mod tests {
         );
         let expected = controller.status();
         controller
-            .mark_public_result(&expected, false, "legacy failed")
+            .mark_public_result(&expected, false, false, "legacy failed")
             .unwrap();
         controller
-            .mark_agent_public_result(&expected, &credential, &policy, true)
+            .mark_agent_public_result(&expected, &credential, &policy, true, false)
             .await
             .unwrap();
         controller.publish(Health::Up, true, observation, "configured".into(), 1234);
@@ -2100,7 +2160,7 @@ mod tests {
         assert_eq!(controller.status().agent_public_verified, None);
         assert!(
             controller
-                .mark_agent_public_result(&expected, &credential, &policy, true)
+                .mark_agent_public_result(&expected, &credential, &policy, true, false)
                 .await
                 .is_err()
         );

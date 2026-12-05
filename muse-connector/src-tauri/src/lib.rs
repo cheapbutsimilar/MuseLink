@@ -655,25 +655,36 @@ async fn test_public_connection(
         None => ("/api/health", state.api.token()),
     };
     let endpoint = parsed.join(route).map_err(|_| "公网地址无效")?;
-    let result = async {
+    // 失败分两类：本机根本连不出去（连接 / 超时 / DNS，常见于共享器的 hairpin NAT
+    // 回环限制），以及入口真的返回了错误。前者不影响外部访问，只做提示。
+    let result: Result<(), (bool, String)> = async {
         let mut response = client
             .get(endpoint)
+            // 入口侧据此把本机自查和真正的外部客户端区分开，不计入「外部已接入」。
+            .header("x-picklelink-self-check", "1")
             .bearer_auth(&credential)
             .send()
             .await
-            .map_err(|_| "公网请求失败，请检查网络、DNS 和证书")?;
+            .map_err(|error| {
+                let limited = error.is_connect() || error.is_timeout();
+                (limited, "公网请求失败，请检查网络、DNS 和证书".to_string())
+            })?;
         if response.status() != reqwest::StatusCode::OK {
-            return Err("公网入口没有返回成功健康响应");
+            return Err((false, "公网入口没有返回成功健康响应".to_string()));
         }
         let mut bytes = Vec::new();
-        while let Some(chunk) = response.chunk().await.map_err(|_| "公网响应读取失败")? {
+        while let Some(chunk) = response
+            .chunk()
+            .await
+            .map_err(|_| (false, "公网响应读取失败".to_string()))?
+        {
             if bytes.len() + chunk.len() > 65536 {
-                return Err("公网响应超出健康接口限制");
+                return Err((false, "公网响应超出健康接口限制".to_string()));
             }
             bytes.extend_from_slice(&chunk);
         }
-        let body: Value =
-            serde_json::from_slice(&bytes).map_err(|_| "公网响应不是文件服务 JSON")?;
+        let body: Value = serde_json::from_slice(&bytes)
+            .map_err(|_| (false, "公网响应不是文件服务 JSON".to_string()))?;
         let matches_protocol = if agent_context.is_some() {
             body["version"] == "1"
                 && ["search", "read", "write"]
@@ -683,31 +694,43 @@ async fn test_public_connection(
             body["ok"] == true && body["version"] == "0.3"
         };
         if !matches_protocol {
-            return Err("公网响应与文件协议不匹配");
+            return Err((false, "公网响应与文件协议不匹配".to_string()));
         }
         Ok(())
     }
     .await;
+    let loopback_limited = result.as_ref().err().is_some_and(|(limited, _)| *limited);
+    // 回环受限时给用户一句结论，不要让「自测失败」看起来像入口坏了。
+    let loopback_note =
+        "本机无法连回自己的公网地址（共享器回环限制）；外部访问通常正常，可直接在 Pickle 中试用。";
     if let Some((token, policy)) = agent_context {
         state
-            .mark_agent_public_result(&status, &token, &policy, result.is_ok())
+            .mark_agent_public_result(&status, &token, &policy, result.is_ok(), loopback_limited)
             .await?;
-        return result
-            .map(|()| json!({"message":"Pickle 专用令牌的公网验证通过"}))
-            .map_err(str::to_owned);
+        return match result {
+            Ok(()) => Ok(json!({"message":"Pickle 专用令牌的公网验证通过"})),
+            Err((_, _)) if loopback_limited => Err(loopback_note.into()),
+            Err((_, message)) => Err(message),
+        };
     }
     match result {
         Ok(()) => {
             state.mark_public_result(
                 &status,
                 true,
+                false,
                 "公网健康接口已验证；仍需 Pickle 来源端读写验收",
             )?;
             Ok(json!({"message":"公网健康接口验证通过，尚未代替 Pickle 读写验收"}))
         }
-        Err(e) => {
-            state.mark_public_result(&status, false, e)?;
-            Err(e.into())
+        Err((_, message)) => {
+            let message = if loopback_limited {
+                loopback_note.to_string()
+            } else {
+                message
+            };
+            state.mark_public_result(&status, false, loopback_limited, &message)?;
+            Err(message)
         }
     }
 }

@@ -180,6 +180,50 @@ impl Stats {
 
 // ---------- 状态 ----------
 
+/// 经隧道入口到达的已鉴权请求。
+///
+/// 家宽路由器的 hairpin NAT（回环）常让「本机回连自己的公网地址」失败，而外部访问
+/// 完全正常，所以界面不再拿本机自查当门槛：只要真的有外部客户端经隧道接进来，就记下
+/// 次数与时间，界面据此自动确认「首次试用」。
+#[derive(Default)]
+struct PublicEntry {
+    requests: AtomicU64,
+    last_request: Mutex<Option<String>>,
+}
+
+impl PublicEntry {
+    fn hit(&self) {
+        self.requests.fetch_add(1, Ordering::Relaxed);
+        *self.last_request.lock().unwrap() = Some(now_iso());
+    }
+    fn snapshot(&self) -> Value {
+        json!({
+            "requests": self.requests.load(Ordering::Relaxed),
+            "last_request": *self.last_request.lock().unwrap(),
+        })
+    }
+}
+
+/// 请求是否由隧道入口转发而来：tailscaled 的 Serve / Funnel 代理会加
+/// `Tailscale-Funnel-Request` 与 `X-Forwarded-*`，Cloudflare 会加 `CF-Connecting-IP`。
+/// 直接打在 127.0.0.1 上的请求没有这些头。
+fn via_tunnel(parts: &axum::http::request::Parts) -> bool {
+    [
+        "tailscale-funnel-request",
+        "x-forwarded-for",
+        "cf-connecting-ip",
+        "x-real-ip",
+    ]
+    .iter()
+    .any(|name| parts.headers.contains_key(*name))
+}
+
+/// `test_public_connection` 的本机自查会带这个标记。它从本机绕公网地址回来，
+/// 不代表有外部客户端接入，因此不计入公开入口。
+fn is_self_check(parts: &axum::http::request::Parts) -> bool {
+    parts.headers.contains_key("x-picklelink-self-check")
+}
+
 struct Inner {
     paths: BridgePaths,
     token: RwLock<String>,
@@ -190,6 +234,7 @@ struct Inner {
     rate: Mutex<HashMap<String, (Instant, u64)>>,
     stats: Stats,
     file_stats: Stats,
+    public_entry: PublicEntry,
     file_jobs: Arc<Semaphore>,
     control_jobs: Arc<Semaphore>,
     access: std::sync::OnceLock<Arc<AccessRuntime>>,
@@ -223,6 +268,7 @@ impl ApiState {
                     rate: Mutex::new(HashMap::new()),
                     stats: Stats::default(),
                     file_stats: Stats::default(),
+                    public_entry: PublicEntry::default(),
                     file_jobs: Arc::new(Semaphore::new(4)),
                     control_jobs: Arc::new(Semaphore::new(4)),
                     access: std::sync::OnceLock::new(),
@@ -256,6 +302,7 @@ impl ApiState {
                     rate: Mutex::new(HashMap::new()),
                     stats: Stats::default(),
                     file_stats: Stats::default(),
+                    public_entry: PublicEntry::default(),
                     file_jobs: Arc::new(Semaphore::new(4)),
                     control_jobs: Arc::new(Semaphore::new(4)),
                     access: std::sync::OnceLock::new(),
@@ -289,6 +336,7 @@ impl ApiState {
     pub fn stats_snapshot(&self) -> Value {
         let mut value = self.stats().snapshot();
         value["file_activity"] = self.inner.file_stats.snapshot();
+        value["public_entry"] = self.inner.public_entry.snapshot();
         value
     }
     pub fn config_snapshot(&self) -> BridgeConfig {
@@ -549,6 +597,11 @@ fn record_response(
         .get::<OriginalUri>()
         .map_or(parts.uri.path(), |original| original.0.path());
     state.stats().complete(endpoint, code, bytes);
+    // 只有已鉴权的隧道请求才说明「外部客户端真的接进来了」：公网地址会被扫描器扫到，
+    // 未鉴权的尝试不计；本机自查也不计。
+    if authed && via_tunnel(parts) && !is_self_check(parts) {
+        state.inner.public_entry.hit();
+    }
     if matches!(
         endpoint,
         "/api/list"
@@ -2269,9 +2322,23 @@ mod tests {
         auth: Option<&str>,
         body: &str,
     ) -> (u16, Value, Option<String>) {
+        call_with_headers(app, method, uri, auth, body, &[]).await
+    }
+
+    async fn call_with_headers(
+        app: &Router,
+        method: &str,
+        uri: &str,
+        auth: Option<&str>,
+        body: &str,
+        headers: &[(&str, &str)],
+    ) -> (u16, Value, Option<String>) {
         let mut b = Request::builder().method(method).uri(uri);
         if let Some(t) = auth {
             b = b.header("authorization", format!("Bearer {t}"));
+        }
+        for (name, value) in headers {
+            b = b.header(*name, *value);
         }
         let req = b.body(Body::from(body.to_string())).unwrap();
         let resp = app.clone().oneshot(req).await.unwrap();
@@ -2841,6 +2908,65 @@ mod tests {
         let (code, _, _) = call(&e.app, "POST", "/api/write", Some(&e.token), &body).await;
         assert_eq!(code, 200);
         assert_eq!(std::fs::read(e.root.join("base64.bin")).unwrap(), b"hello");
+    }
+
+    #[tokio::test]
+    async fn public_entry_counts_only_authenticated_tunnel_requests() {
+        let e = setup(false, default_opts());
+        // 本机直连（无代理头）不是外部接入。
+        assert_eq!(
+            call(&e.app, "GET", "/api/health", Some(&e.token), "")
+                .await
+                .0,
+            200
+        );
+        assert_eq!(e.state.stats_snapshot()["public_entry"]["requests"], 0);
+        // 扫描器打到的未鉴权隧道请求也不计。
+        call_with_headers(
+            &e.app,
+            "GET",
+            "/api/health",
+            None,
+            "",
+            &[("x-forwarded-for", "203.0.113.9")],
+        )
+        .await;
+        assert_eq!(e.state.stats_snapshot()["public_entry"]["requests"], 0);
+        // Tailscale Funnel 转发的已鉴权请求：算一次外部接入。
+        assert_eq!(
+            call_with_headers(
+                &e.app,
+                "GET",
+                "/api/health",
+                Some(&e.token),
+                "",
+                &[("tailscale-funnel-request", "?1")],
+            )
+            .await
+            .0,
+            200
+        );
+        let snapshot = e.state.stats_snapshot();
+        assert_eq!(snapshot["public_entry"]["requests"], 1);
+        assert!(snapshot["public_entry"]["last_request"].is_string());
+        // 本机自查带着标记，即使经过入口也不计。
+        assert_eq!(
+            call_with_headers(
+                &e.app,
+                "GET",
+                "/api/health",
+                Some(&e.token),
+                "",
+                &[
+                    ("x-picklelink-self-check", "1"),
+                    ("x-forwarded-for", "127.0.0.1"),
+                ],
+            )
+            .await
+            .0,
+            200
+        );
+        assert_eq!(e.state.stats_snapshot()["public_entry"]["requests"], 1);
     }
 
     #[tokio::test]
