@@ -162,8 +162,8 @@ function AppContent({ bridge }: { bridge: BridgeModel }) {
     confirm({
       title: t("测试此公网入口？"),
       description: agent
-        ? t("将使用 Pickle 专用令牌检查 {0} 的文件权限接口。通过后即可接入 Pickle。", address)
-        : t("将使用文件令牌检查 {0} 的 File Bridge 健康接口。", address),
+        ? t("将从本机用 Pickle 专用令牌访问 {0}。共享器回环限制可能让这一步失败，外部访问仍正常；结果只作参考。", address)
+        : t("将从本机用文件令牌访问 {0} 的 File Bridge 健康接口。共享器回环限制可能让这一步失败；结果只作参考。", address),
       action: t("测试公网健康"),
       execute: async () => (await bridge.run(t("正在测试公网"), "test_public_connection", { agent }, t("公网健康接口已验证"))).ok,
     });
@@ -235,7 +235,7 @@ function AppContent({ bridge }: { bridge: BridgeModel }) {
         <div className="app-shell app-page flex flex-col gap-5">
           {error && !confirmation && !(needsAttention && error === s?.status.note) ? <Notice title={t("操作未完成")} error><p>{diagnostic(error)}</p><Button variant="ghost" size="sm" onClick={() => bridge.setError(null)}><X data-icon="inline-start" />{t("收起提示")}</Button></Notice> : null}
           {s?.setup_error && !s.fresh_setup ? <Notice title={t("配置需要修复")} tone="warning">{diagnostic(s.setup_error)}</Notice> : null}
-          {needsAttention && !guiding ? <Notice title={s.status.health === "Conflict" ? t("本地端口冲突") : t("连接需要处理")} tone={presentation.tone === "error" ? "error" : "warning"}>{s.agent_ready && s.status.agent_public_verified === false && s.status.health === "Up" ? t("Pickle 专用令牌的公网验证未通过，请重试。") : diagnostic(s.status.note)}</Notice> : null}
+          {needsAttention && !guiding ? <Notice title={s.status.health === "Conflict" ? t("本地端口冲突") : t("连接需要处理")} tone={presentation.tone === "error" ? "error" : "warning"}>{diagnostic(s.status.note)}</Notice> : null}
           {s?.log_errors?.length ? <Notice title={t("日志未能完整保存")} error>{s.log_errors.map(diagnostic).join(" · ")}</Notice> : null}
           {s ? <>
             <TabsContent value="overview"><Overview bridge={bridge} confirm={confirm} guideVisible={guideVisible} guiding={guiding} onStartGuide={expandGuide} onOpenConnection={() => navigate("connection", "muse-agent-connection")} onTestPublicConnection={() => testPublicConnection()} /></TabsContent>

@@ -4,6 +4,13 @@
 
 This changelog tracks feature updates, security hardening, and bug fixes for PickleLink (a fork of [Aenvo/MuseLink](https://github.com/Aenvo/MuseLink); entries up to v0.3.1 are upstream MuseLink history), kept in sync with repository pushes and releases.
 
+## [Unreleased]
+
+### Fixes
+- **A public entry is no longer reported as failed because of router loopback**: Setup step 2/4, "Set up public access", used to require the app to reach its own Funnel address through the public URL from this PC. A home router's hairpin NAT makes that fail every time, so the app showed "public address check failed" and blocked step 3/4 (copying the connection instructions) even though outside access worked. Now step 2/4 passes as soon as the local file service is healthy (`127.0.0.1`) and `tailscale funnel status` shows the 443 forward pointing at this machine's port with Funnel allowed; the header badge stays "Connected" instead of showing a red failure.
+- **The self-check is now an optional hint**: You can still run it from step 2/4, but a failure only shows "router loopback limit; outside access is unaffected" and never blocks the flow. The real check moved to step 4/4, "Confirm the first trial": it completes automatically, and is remembered on this PC, when an external client reaches the entry through the tunnel (an authenticated request carrying `Tailscale-Funnel-Request` / `X-Forwarded-*` / `CF-Connecting-IP`; the app's own self-check is excluded).
+- **Overview adds "Public access confirmed"**: It shows how many authenticated requests arrived through the tunnel, and the public health row now reports the self-check as a hint (passed / loopback-limited / not run).
+
 ## [v0.3.4] - 2026-12-02
 
 ### Fixes

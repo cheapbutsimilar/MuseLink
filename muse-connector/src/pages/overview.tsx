@@ -35,6 +35,8 @@ export default function Overview({ bridge, confirm, guideVisible, guiding, onSta
   if (!s.connection_configured) return s.access_configured ? accessCard : null;
   const development = s.profile === "development";
   const verified = s.agent_ready ? s.status.agent_public_verified : s.status.public_verified;
+  const loopbackLimited = s.status.loopback_limited === true;
+  const externalHits = s.stats.public_entry?.requests ?? 0;
   const stats = s.stats.file_activity;
   const timeLabel = (value: string | null) => value ? formatTime(value, language) : t("尚无记录");
   const errorRate = stats.completed ? `${(100 * stats.errors / stats.completed).toFixed(1)}%` : t("尚未统计");
@@ -70,7 +72,8 @@ export default function Overview({ bridge, confirm, guideVisible, guiding, onSta
         <dl className="detail-grid">
           <div><dt className="flex items-center gap-2 text-muted-foreground"><Server className="size-4" />{t("本地文件服务")}</dt><dd className="flex flex-wrap items-center gap-x-3 gap-y-1"><span>{s.status.api_up ? t("运行中") : t("已停止监听")}</span>{s.status.api_up ? <span className="tabular-nums">127.0.0.1:{s.status.api_port}</span> : null}</dd></div>
           <div><dt className="flex items-center gap-2 text-muted-foreground"><Link2 className="size-4" />{t("入口状态")}</dt><dd>{development ? s.status.funnel_up ? t("模拟入口就绪") : t("模拟入口已暂停") : s.status.funnel_up ? t("转发已配置") : s.desktop.desired_enabled ? t("尚未就绪") : t("已暂停")}</dd></div>
-          <div className="min-[600px]:col-span-2"><dt className="flex items-center gap-2 text-muted-foreground"><Globe className="size-4" />{t("公网健康检查")}</dt><dd>{development ? t("开发隔离，不执行") : verified === true ? t("检查已通过") : verified === false ? t("检查未通过，请重试") : t("尚未进行公网健康检查")}</dd></div>
+          <div className="min-[600px]:col-span-2"><dt className="flex items-center gap-2 text-muted-foreground"><Globe className="size-4" />{t("公网健康检查")}</dt><dd>{development ? t("开发隔离，不执行") : loopbackLimited ? t("本机回连被共享器回环限制，不影响外部访问") : verified === true ? t("本机自查已通过；以 Pickle 实际接入为准") : verified === false ? t("本机自查返回异常，以 Pickle 实际接入为准") : t("入口已就绪，尚未进行本机自查")}</dd></div>
+          <div className="min-[600px]:col-span-2"><dt className="flex items-center gap-2 text-muted-foreground"><ShieldCheck className="size-4" />{t("公网接入确认")}</dt><dd>{development ? t("开发隔离，不执行") : externalHits > 0 ? t("已确认 {0} 次外部接入", externalHits) : t("尚无外部接入")}</dd></div>
           <div><dt className="text-muted-foreground">{t("最近探测")}</dt><dd className="tabular-nums">{timeLabel(s.status.last_check)}</dd></div>
           <div><dt className="text-muted-foreground">{t("最近文件访问（已鉴权）")}</dt><dd className="tabular-nums">{timeLabel(stats.last_request)}</dd></div>
         </dl>

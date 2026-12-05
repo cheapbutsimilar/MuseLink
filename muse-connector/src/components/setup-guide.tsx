@@ -9,7 +9,7 @@ import { Card, CardAction, CardFooter, CardHeader, CardTitle } from "@/component
 import { Field, FieldLabel } from "@/components/ui/field";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { providerToolAvailable, publicAddress, readSetupVerification, saveSetupVerification, setupRootTarget, type SetupVerification } from "@/lib/setup-progress";
+import { providerToolAvailable, publicAddress, publicEntryReady, publicEntryRequests, readSetupVerification, saveSetupVerification, setupRootTarget, type SetupVerification } from "@/lib/setup-progress";
 import { accessPolicyKey, agentCredentialIssue, agentTrial, connectorBrief, hasFileGrant } from "@/lib/agent-setup";
 import { providerLabels, type BridgeModel, type Snapshot } from "@/lib/use-bridge";
 import type { DeviceNameModel } from "@/lib/use-device-name";
@@ -81,10 +81,12 @@ export default function SetupGuide({
     scope = JSON.stringify(scopeValues);
   }
   const saved = scope && verification?.scope === scope && (!address || verification.address === address) ? verification : null;
-  const readConfirmed = saved?.read === true;
+  // 真正的外部客户端（如 Pickle）经隧道接进来了：首次试用自动确认，不再等用户手点。
+  const externalSeen = !!address && publicEntryRequests(snapshot) > 0;
+  const readConfirmed = saved?.read === true || externalSeen;
   const handedOff = !!saved && !!address;
-  const publicReady = !!address && status.agent_public_verified === true;
-  const canHandoff = publicReady || (handedOff && status.agent_public_verified !== false);
+  const publicReady = publicEntryReady(snapshot);
+  const canHandoff = publicReady;
   const recommended = !accessReady ? 0 : readConfirmed ? 3 : !canHandoff ? 1 : handedOff ? 3 : 2;
   const selectable = [true, accessReady, canHandoff, handedOff || readConfirmed];
   const active = review?.recommended === recommended && selectable[review.step] ? review.step : recommended;
@@ -108,6 +110,14 @@ export default function SetupGuide({
       setVerification(null);
     }
   }, [saved, verificationKey, verification]);
+
+  // 外部客户端真的接进来之后，把「首次试用已确认」写进本机记录，下次打开不用再问。
+  useEffect(() => {
+    if (!externalSeen || !scope || !address || saved?.read) return;
+    const value = { scope, alias, address, read: true };
+    saveSetupVerification(verificationKey, value);
+    setVerification(value);
+  }, [externalSeen, scope, address, alias, saved, verificationKey]);
 
   useEffect(() => onProgressChange(!readConfirmed), [onProgressChange, readConfirmed]);
 
@@ -283,10 +293,19 @@ export default function SetupGuide({
     } else if (address) {
       content = <>
         <p className="break-all">{t("公网地址")} <span className="select-text text-foreground">{address}</span></p>
-        <p role="status">{publicReady ? t("Pickle 专用令牌的公网验证已通过。") : status.agent_public_verified === false ? t("公网验证未通过，请重试。") : t("使用 Pickle 专用令牌验证此公网入口。")}</p>
+        <p role="status">{publicReady
+          ? t("公网入口已就绪：本地文件服务健康，隧道转发已指向本机端口。可以继续接入 Pickle。")
+          : t("等待公网入口就绪。")}</p>
+        {status.loopback_limited
+          ? <p>{t("从本机连回自己的公网地址会被共享器的回环（hairpin NAT）限制挡住，这不影响外部访问；外部确认在 Pickle 首次接入时自动完成。")}</p>
+          : status.agent_public_verified === true
+            ? <p>{t("本机自查已通过。")}</p>
+            : <p>{t("本机自查是可选的：共享器回环限制会让它失败，所以不拦流程。")}</p>}
       </>;
-      action = publicReady ? <Button size="sm" onClick={() => showStep(handedOff ? 3 : 2)}>{t("继续到 Pickle")}<ArrowRight data-icon="inline-end" /></Button>
-        : <Button size="sm" disabled={busy} onClick={onTestPublicConnection}>{status.agent_public_verified === false ? t("重试公网验证") : t("验证公网连接")}</Button>;
+      action = <div className="flex flex-wrap gap-2">
+        <Button size="sm" disabled={!publicReady} onClick={() => showStep(handedOff ? 3 : 2)}>{t("继续到 Pickle")}<ArrowRight data-icon="inline-end" /></Button>
+        <Button size="sm" variant="outline" disabled={busy} onClick={onTestPublicConnection}>{status.agent_public_verified === false ? t("重试本机自查") : t("本机自查（可选）")}</Button>
+      </div>;
     } else {
       const funnelBlocked = tailscale && installed && !address
         && (status.funnel_authorization_required === true || !!status.action_url);
@@ -389,13 +408,15 @@ export default function SetupGuide({
     action = <Button
       size="sm"
       variant={showCredentialActions ? "default" : "outline"}
-      disabled={busy || !scope || (!publicReady && !handedOff) || (!showCredentialActions)}
+      disabled={busy || !scope || !publicReady || (!showCredentialActions)}
       onClick={() => handedOff ? showStep(3) : next(false)}
     >
       {handedOff ? t("查看试用") : t("已填写，继续")}
     </Button>;
   } else if (readConfirmed) {
-    content = <p role="status" className="text-foreground">{t("已在 Pickle 完成首次试用。")}</p>;
+    content = <p role="status" className="text-foreground">{saved?.read
+      ? t("已在 Pickle 完成首次试用。")
+      : t("Pickle 已通过公网地址接入，首次试用自动确认完成。")}</p>;
     action = <Button size="sm" onClick={collapse}>{t("收起引导")}</Button>;
   } else {
     content = <>

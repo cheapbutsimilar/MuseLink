@@ -44,6 +44,10 @@ export interface TunnelStatus {
   health: "Up" | "Degraded" | "Down" | "Paused" | "Unknown" | "Starting" | "Stopping" | "Conflict";
   api_up: boolean; funnel_up: boolean; url: string | null; enabled: boolean;
   last_check: string; note: string; api_port: number; public_verified: boolean | null; agent_public_verified: boolean | null;
+  /** 公网入口已在本机确认：本地文件服务健康 + 隧道映射指向本端口。 */
+  entry_ready?: boolean;
+  /** 本机自查被共享器回环（hairpin NAT）挡住；提示用，不拦流程。 */
+  loopback_limited?: boolean;
   action_url?: string | null; funnel_authorization_required?: boolean;
   funnel_diagnostics?: FunnelDiagnostics | null;
 }
@@ -90,7 +94,7 @@ export interface Snapshot {
   desktop: { desired_enabled: boolean; provider: ProviderSettings; start_minimized: boolean; close_to_tray: boolean; permission_mode: string; language: Language; device_name: string; device_name_update?: DeviceNameUpdate | null; exec_enabled?: boolean };
   suggested_device_name: string | null;
   status: TunnelStatus;
-  stats: ActivityStats & { file_activity: ActivityStats };
+  stats: ActivityStats & { file_activity: ActivityStats; public_entry?: PublicEntryStats };
   dependencies: { tailscale: boolean; cloudflared: boolean; simulated: boolean };
   capabilities: { enabled: boolean; tools: string[] }; version: string;
   autostart: boolean | null; update_configured: boolean;
@@ -105,6 +109,8 @@ export interface LegacyState {
   port_occupied: boolean; needs_takeover: boolean; can_restore: boolean; migration_phase: string | null;
 }
 export interface ActivityStats { total: number; authed: number; auth_failures: number; completed: number; errors: number; read_bytes: number; written_bytes: number; last_request: string | null; trend: Array<{ minute: number; requests: number; errors: number }> }
+/** 经隧道入口到达的已鉴权请求（真正的外部客户端，如 Pickle）。 */
+export interface PublicEntryStats { requests: number; last_request: string | null }
 export interface LogRecord { seq: number; kind: "audit" | "runtime"; text: string; persisted: boolean }
 export interface LogBatch { entries: LogRecord[]; last_seq: number; gap: boolean; error: string | null }
 
